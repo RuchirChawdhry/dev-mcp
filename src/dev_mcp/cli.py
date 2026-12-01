@@ -274,6 +274,18 @@ def index_clear(project: str, *, json: bool = False):
     invoke(DevelopmentService.index_clear, json, project)
 
 
+# Run the native workspace watcher under a user-selected service supervisor.
+@index.command(name="daemon")
+def index_daemon():
+    from .config import load_global, resolve_config_path
+    from .index_daemon import run_index_daemon
+
+    service = DevelopmentService()
+    config = load_global(service.configuration)
+    roots = [resolve_config_path(root, service.configuration) for root in config.workspaces]
+    run_index_daemon(service, roots)
+
+
 @index.command(name="watch")
 def index_watch(project: str, *, seconds: int = 30, json: bool = False):
     invoke(DevelopmentService.index_watch, json, project, seconds)

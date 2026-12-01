@@ -77,6 +77,7 @@ MAX_FILES = 10000
 MAX_ENTRIES = 100000
 MAX_BYTES = 64 * 1024 * 1024
 CHUNK_LINES = 40
+BATCH_BYTES = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -192,8 +193,9 @@ def walk_entries(root: Path, excludes: list[str], failed):
                                 and not (path / ".git").exists()
                             ):
                                 pending.append(path)
-                        elif language_for(path):
-                            yield relative, entry.stat(follow_symlinks=False)
+                        else:
+                            info = entry.stat(follow_symlinks=False) if language_for(path) else None
+                            yield relative, info
                     except OSError:
                         failed()
         except OSError:
@@ -201,7 +203,9 @@ def walk_entries(root: Path, excludes: list[str], failed):
 
 
 # Keep adapter inventories bounded; reconciliation indexes all eligible source files.
-def scan(project: Project, *, bounded: bool = True) -> tuple[dict[str, Candidate], bool, int, list[str]]:
+def scan(
+    project: Project, *, bounded: bool = True
+) -> tuple[dict[str, Candidate], bool, int, list[str]]:
     root = project.root
     excludes = load_project(root).index_exclude
     candidates: dict[str, Candidate] = {}
@@ -312,7 +316,10 @@ def replace_content(
     ).fetchall()
     old = {tuple(row)[1:]: row[0] for row in existing}
     new = set(symbols)
-    db.executemany("DELETE FROM symbols WHERE id=?", [(row_id,) for key, row_id in old.items() if key not in new])
+    db.executemany(
+        "DELETE FROM symbols WHERE id=?",
+        [(row_id,) for key, row_id in old.items() if key not in new],
+    )
     db.executemany(
         "INSERT INTO symbols(file_id,name,qualified_name,kind,line,end_line,method) VALUES(?,?,?,?,?,?,?)",
         [(file_id, *symbol) for symbol in dict.fromkeys(symbols) if symbol not in old],
@@ -367,7 +374,7 @@ def batches(candidates):
     batch = []
     size = 0
     for candidate in candidates:
-        if batch and (len(batch) >= 128 or size + candidate.size > MAX_BYTES):
+        if batch and (len(batch) >= 128 or size + candidate.size > BATCH_BYTES):
             yield batch
             batch = []
             size = 0
@@ -427,7 +434,12 @@ def apply_refresh(
     def changed_candidates():
         for path, candidate in candidates.items():
             old = previous.get(path)
-            if old and not force and removed is None and (old["mtime_ns"], old["size"]) == (candidate.mtime_ns, candidate.size):
+            if (
+                old
+                and not force
+                and removed is None
+                and (old["mtime_ns"], old["size"]) == (candidate.mtime_ns, candidate.size)
+            ):
                 result.unchanged += 1
             else:
                 yield candidate
@@ -477,7 +489,13 @@ def apply_refresh(
             check_generation(db, project.id, generation)
             for relative in unseen_paths[offset : offset + 128]:
                 path = project.root / relative
-                if complete or removed is not None or not permitted(relative, excludes) or not path.is_file() or path.resolve() != path:
+                if (
+                    complete
+                    or removed is not None
+                    or not permitted(relative, excludes)
+                    or not path.is_file()
+                    or path.resolve() != path
+                ):
                     db.execute("DELETE FROM files WHERE id=?", (previous[relative]["id"],))
                     result.deleted += 1
 
@@ -524,7 +542,10 @@ def refresh_paths(
     store: IndexStore, project: Project, paths: set[str], excludes: list[str]
 ) -> IndexRefresh:
     with store.connect() as db:
-        stats = stats_from_db(db, project.id)
+        meta = db.execute(
+            "SELECT complete,skipped,warnings FROM indexed_projects WHERE project_id=?",
+            (project.id,),
+        ).fetchone()
         known = {
             path
             for path in paths
@@ -532,13 +553,16 @@ def refresh_paths(
                 "SELECT 1 FROM files WHERE project_id=? AND path=?", (project.id, path)
             ).fetchone()
         }
-    if not stats.complete or stats.indexed_at is None:
+    if meta is None or not meta[0]:
         return refresh(store, project)
     candidates = {}
     removed = set()
     for relative in paths:
         path = project.root / relative
         if path.is_dir() or not language_for(path):
+            return refresh(store, project)
+        if not path.exists() and relative not in known:
+            # A removed directory with a source-like suffix can contain indexed files.
             return refresh(store, project)
         if not permitted(relative, excludes):
             removed.add(relative)
@@ -559,8 +583,15 @@ def refresh_paths(
     started = time.monotonic()
     generation = begin_refresh(store, project)
     result = apply_refresh(
-        store, project, candidates, True, stats.skipped, stats.warnings, False,
-        removed=removed, generation=generation,
+        store,
+        project,
+        candidates,
+        True,
+        meta[1],
+        json.loads(meta[2]),
+        False,
+        removed=removed,
+        generation=generation,
     )
     result.duration_ms = round((time.monotonic() - started) * 1000, 3)
     return result
@@ -571,15 +602,15 @@ def index_stats(store: IndexStore, project: Project, live: bool = True) -> Index
         result = stats_from_db(db, project.id)
         if result.indexed_at is None:
             return result
+        if not live:
+            result.freshness = "unknown"
+            return result
         previous = {
             row["path"]: (row["mtime_ns"], row["size"])
             for row in db.execute(
                 "SELECT path,mtime_ns,size FROM files WHERE project_id=?", (project.id,)
             )
         }
-    if not live:
-        result.freshness = "unknown"
-        return result
     candidates, complete, skipped, warnings = scan(project, bounded=False)
     current = {path: (candidate.mtime_ns, candidate.size) for path, candidate in candidates.items()}
     result.changed = sum(previous.get(path) != signature for path, signature in current.items())
