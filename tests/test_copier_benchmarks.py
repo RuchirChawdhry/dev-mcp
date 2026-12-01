@@ -13,9 +13,11 @@ def test_copier_inspection_baseline(benchmark, service, make_project, tmp_path):
     git(template, "tag", "v1.0.0")
     root = make_project("generated-benchmark")
     (root / ".copier-answers.yml").write_text(
-        f"_src_path: {template.as_posix()}\n_commit: v1.0.0\n" +
-        "\n".join(f"enable_feature{i}: true" for i in range(50)), encoding="utf-8",
+        f"_src_path: {template.as_posix()}\n_commit: v1.0.0\n"
+        + "\n".join(f"enable_feature{i}: true" for i in range(50)),
+        encoding="utf-8",
     )
-    result = benchmark.pedantic(service.template_answers, args=(str(root), str(template)),
-                                rounds=5, iterations=1)
+    result = benchmark.pedantic(
+        service.template_answers, args=(str(root), str(template)), rounds=5, iterations=1
+    )
     assert len(result.questions) == 50 and result.schema_available

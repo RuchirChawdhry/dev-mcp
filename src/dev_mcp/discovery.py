@@ -151,9 +151,16 @@ def inspect_project(root: Path) -> Project:
         manifests=found,
         git=git_identity(root),
         template_source=source_display(answers.get("_src_path")),
-        template_version=answers.get("_commit") if isinstance(answers.get("_commit"), str) else None,
+        template_version=answers.get("_commit")
+        if isinstance(answers.get("_commit"), str)
+        else None,
         features={
-            k: v for k, v in answers.items() if isinstance(k, str) and k.startswith("enable_") and not SENSITIVE.search(k) and isinstance(v, bool)
+            k: v
+            for k, v in answers.items()
+            if isinstance(k, str)
+            and k.startswith("enable_")
+            and not SENSITIVE.search(k)
+            and isinstance(v, bool)
         },
         documentation=config.documentation,
     )

@@ -23,7 +23,17 @@ from .adapters import copier, environment, fastapi, forge, python, sqlite, svelt
 from .adapters.common import inventory
 from .code_search import code_search, cross_project_search, references, related_tests, symbol_search
 from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
-from .copier_models import AnswerInventory, CopierPlan, FeatureDependencies, FeatureInventory, Provenance, TemplateComparison, TemplateDocs, TemplateDoctor, VersionInventory
+from .copier_models import (
+    AnswerInventory,
+    CopierPlan,
+    FeatureDependencies,
+    FeatureInventory,
+    Provenance,
+    TemplateComparison,
+    TemplateDocs,
+    TemplateDoctor,
+    VersionInventory,
+)
 from .discovery import discover, find_root, inspect_project
 from .execution import execute
 from .execution_store import ExecutionStore
@@ -430,11 +440,15 @@ class DevelopmentService:
         """Discover recorded Copier source and revision."""
         return copier.provenance(self.resolve(project), template)
 
-    def template_answers(self, project: str, template: str | None = None, ref: str | None = None) -> AnswerInventory:
+    def template_answers(
+        self, project: str, template: str | None = None, ref: str | None = None
+    ) -> AnswerInventory:
         """Inspect static questions and non-secret saved answers."""
         return copier.questions(self.resolve(project), template, ref)
 
-    def template_features(self, project: str, template: str | None = None, ref: str | None = None) -> FeatureInventory:
+    def template_features(
+        self, project: str, template: str | None = None, ref: str | None = None
+    ) -> FeatureInventory:
         """Discover enabled, disabled and unknown feature flags."""
         return copier.features(self.resolve(project), template, ref)
 
@@ -442,27 +456,39 @@ class DevelopmentService:
         """Inspect locally available versions and update candidates."""
         return copier.template_status(self.resolve(project), template)
 
-    def template_compare(self, project: str, template: str | None = None, ref: str | None = None, limit: int = 100) -> TemplateComparison:
+    def template_compare(
+        self, project: str, template: str | None = None, ref: str | None = None, limit: int = 100
+    ) -> TemplateComparison:
         """Compare static template layout and literal files with the generated project."""
         return copier.compare_structure(self.resolve(project), template, ref, limit)
 
-    def template_dependencies(self, project: str, template: str | None = None, ref: str | None = None) -> FeatureDependencies:
+    def template_dependencies(
+        self, project: str, template: str | None = None, ref: str | None = None
+    ) -> FeatureDependencies:
         """Identify feature-conditioned dependency candidates."""
         return copier.feature_dependencies(self.resolve(project), template, ref)
 
-    def template_docs(self, project: str, template: str | None = None, ref: str | None = None) -> TemplateDocs:
+    def template_docs(
+        self, project: str, template: str | None = None, ref: str | None = None
+    ) -> TemplateDocs:
         """Locate project and template documentation and instructions."""
         return copier.template_docs(self.resolve(project), template, ref)
 
-    def template_doctor(self, project: str, template: str | None = None, ref: str | None = None) -> TemplateDoctor:
+    def template_doctor(
+        self, project: str, template: str | None = None, ref: str | None = None
+    ) -> TemplateDoctor:
         """Check static Copier compatibility and review requirements."""
         return copier.template_doctor(self.resolve(project), template, ref)
 
-    def plan_generation(self, project: str, destination: str, template: str | None = None, ref: str | None = None) -> CopierPlan:
+    def plan_generation(
+        self, project: str, destination: str, template: str | None = None, ref: str | None = None
+    ) -> CopierPlan:
         """Plan Copier generation without running it."""
         return copier.plan_generation(self.resolve(project), destination, template, ref)
 
-    def plan_update(self, project: str, template: str | None = None, ref: str | None = None) -> CopierPlan:
+    def plan_update(
+        self, project: str, template: str | None = None, ref: str | None = None
+    ) -> CopierPlan:
         """Plan a Copier update without running it."""
         return copier.plan_update(self.resolve(project), template, ref)
 
@@ -481,8 +507,14 @@ class DevelopmentService:
             "Read AGENTS.md when present. Dev MCP is external developer infrastructure.",
         ]
         if resolved.template_source:
-            lines.append(f"Copier: {copier.source_display(resolved.template_source)} @ {resolved.template_version}")
-            lines.append("Use template_origin, template_answers and template_status before changing template features. " + copier.DOCS + "updating/")
+            lines.append(
+                f"Copier: {copier.source_display(resolved.template_source)} @ {resolved.template_version}"
+            )
+            lines.append(
+                "Use template_origin, template_answers and template_status before changing template features. "
+                + copier.DOCS
+                + "updating/"
+            )
             lines.append("Use copier update, not recopy, after committing local changes.")
         if resolved.features:
             lines.append("Features: " + ", ".join(k for k, v in resolved.features.items() if v))

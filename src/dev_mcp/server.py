@@ -19,7 +19,17 @@ from .adapter_models import (
     ServiceInventory,
     UsageInventory,
 )
-from .copier_models import AnswerInventory, CopierPlan, FeatureDependencies, FeatureInventory, Provenance, TemplateComparison, TemplateDocs, TemplateDoctor, VersionInventory
+from .copier_models import (
+    AnswerInventory,
+    CopierPlan,
+    FeatureDependencies,
+    FeatureInventory,
+    Provenance,
+    TemplateComparison,
+    TemplateDocs,
+    TemplateDoctor,
+    VersionInventory,
+)
 from .forge_models import ActionRuns, Issues, IssueState, RunLimit, RunScope
 from .index_models import (
     CodeSearch,
@@ -258,12 +268,16 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.template_origin, project, template)
 
     @server.tool
-    async def template_answers(project: str, template: str | None = None, ref: str | None = None) -> AnswerInventory:
+    async def template_answers(
+        project: str, template: str | None = None, ref: str | None = None
+    ) -> AnswerInventory:
         """Inspect static questions and non-secret saved answers."""
         return await asyncio.to_thread(service.template_answers, project, template, ref)
 
     @server.tool
-    async def template_features(project: str, template: str | None = None, ref: str | None = None) -> FeatureInventory:
+    async def template_features(
+        project: str, template: str | None = None, ref: str | None = None
+    ) -> FeatureInventory:
         """Discover enabled, disabled and unknown feature flags."""
         return await asyncio.to_thread(service.template_features, project, template, ref)
 
@@ -273,32 +287,44 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.template_status, project, template)
 
     @server.tool
-    async def template_compare(project: str, template: str | None = None, ref: str | None = None, limit: int = 100) -> TemplateComparison:
+    async def template_compare(
+        project: str, template: str | None = None, ref: str | None = None, limit: int = 100
+    ) -> TemplateComparison:
         """Compare static template layout and literal files with the generated project."""
         return await asyncio.to_thread(service.template_compare, project, template, ref, limit)
 
     @server.tool
-    async def template_dependencies(project: str, template: str | None = None, ref: str | None = None) -> FeatureDependencies:
+    async def template_dependencies(
+        project: str, template: str | None = None, ref: str | None = None
+    ) -> FeatureDependencies:
         """Identify feature-conditioned dependency candidates."""
         return await asyncio.to_thread(service.template_dependencies, project, template, ref)
 
     @server.tool
-    async def template_docs(project: str, template: str | None = None, ref: str | None = None) -> TemplateDocs:
+    async def template_docs(
+        project: str, template: str | None = None, ref: str | None = None
+    ) -> TemplateDocs:
         """Locate project and template documentation and instructions."""
         return await asyncio.to_thread(service.template_docs, project, template, ref)
 
     @server.tool
-    async def template_doctor(project: str, template: str | None = None, ref: str | None = None) -> TemplateDoctor:
+    async def template_doctor(
+        project: str, template: str | None = None, ref: str | None = None
+    ) -> TemplateDoctor:
         """Check static Copier compatibility and review requirements."""
         return await asyncio.to_thread(service.template_doctor, project, template, ref)
 
     @server.tool
-    async def plan_generation(project: str, destination: str, template: str | None = None, ref: str | None = None) -> CopierPlan:
+    async def plan_generation(
+        project: str, destination: str, template: str | None = None, ref: str | None = None
+    ) -> CopierPlan:
         """Plan Copier generation without running it."""
         return await asyncio.to_thread(service.plan_generation, project, destination, template, ref)
 
     @server.tool
-    async def plan_update(project: str, template: str | None = None, ref: str | None = None) -> CopierPlan:
+    async def plan_update(
+        project: str, template: str | None = None, ref: str | None = None
+    ) -> CopierPlan:
         """Plan a Copier update without running it."""
         return await asyncio.to_thread(service.plan_update, project, template, ref)
 

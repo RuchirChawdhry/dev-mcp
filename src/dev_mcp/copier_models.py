@@ -69,7 +69,9 @@ class FileComparison(Model):
     path: str
     template_path: str | None = None
     exists: bool | None = None
-    status: Literal["present", "missing", "identical", "modified", "dynamic", "extra_candidate", "unknown"]
+    status: Literal[
+        "present", "missing", "identical", "modified", "dynamic", "extra_candidate", "unknown"
+    ]
 
 
 class TemplateComparison(AdapterResult):
