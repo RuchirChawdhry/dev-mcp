@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.7.0"`. The package is not yet published to PyPI.
+After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.8.0"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -60,7 +60,7 @@ uv build
 
 The benchmark suite measures synthetic discovery, context lookup, execution, indexing and retrieval, not agentic throughput yet. See [measured baselines](docs/performance.md).
 
-## Scope of v0.7
+## Scope of v0.8
 
 Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. Python, FastAPI, Svelte, SQLite and environment adapters add static framework inspection. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
 
@@ -75,3 +75,7 @@ Inspect recorded template provenance, questions, feature flags, local updates, l
 ## Agent onboarding and recovery
 
 Use `dev-mcp agent context . --json` for compact onboarding, `agent instructions` for root-to-target rules, and `agent hook-config codex` or `agent hook-config claude` for review-only post-compaction hooks. See [agent integration](docs/agent.md).
+
+## Package discovery
+
+Use `dev-mcp packages search`, `dev-mcp packages dependencies` and `dev-mcp packages documentation` to discover existing libraries before implementing new functionality. See [package discovery](docs/packages.md) for ecosystem coverage and limitations.

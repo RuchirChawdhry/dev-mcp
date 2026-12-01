@@ -10,6 +10,7 @@ from rich.pretty import Pretty
 from .agent_models import AgentClient, Profile
 from .forge_models import IssueState, RunLimit, RunScope
 from .models import ErrorResult
+from .package_models import Ecosystem
 from .service import DevelopmentService
 
 app = App(name="dev-mcp", help="Local multi-project development intelligence.")
@@ -30,6 +31,7 @@ environment_app = App(name="environment")
 forge_app = App(name="forge")
 copier_app = App(name="copier")
 agent_app = App(name="agent")
+packages_app = App(name="packages")
 for group in (
     projects,
     project_app,
@@ -48,6 +50,7 @@ for group in (
     forge_app,
     copier_app,
     agent_app,
+    packages_app,
 ):
     app.command(group)
 
@@ -613,6 +616,43 @@ def agent_hook(client: AgentClient):
     from .agent_hooks import run_hook
 
     run_hook(client, DevelopmentService())
+
+
+@packages_app.command(name="search")
+def search_packages(
+    query: str,
+    *,
+    ecosystem: Ecosystem | None = None,
+    project: str | None = None,
+    limit: int = 10,
+    json: bool = False,
+):
+    """Search package metadata; infer ecosystem from an unambiguous project."""
+    invoke(DevelopmentService.search_packages, json, query, ecosystem, project, limit)
+
+
+@packages_app.command(name="dependencies")
+def package_dependencies(
+    package: str,
+    *,
+    ecosystem: Ecosystem | None = None,
+    project: str | None = None,
+    json: bool = False,
+):
+    """Inspect direct declared package dependencies."""
+    invoke(DevelopmentService.package_dependencies, json, package, ecosystem, project)
+
+
+@packages_app.command(name="documentation")
+def package_documentation(
+    package: str,
+    *,
+    ecosystem: Ecosystem | None = None,
+    project: str | None = None,
+    json: bool = False,
+):
+    """Find package documentation and project URLs."""
+    invoke(DevelopmentService.package_documentation, json, package, ecosystem, project)
 
 
 def main():

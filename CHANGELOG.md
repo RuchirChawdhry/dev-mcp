@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+- Add exactly three package discovery operations for Python, npm/pnpm, APT, vcpkg, Conan, pkg-config, WinGet, Scoop, Homebrew on Linux/macOS, .NET, LuaRocks and Go.
+- Reuse native metadata commands and official PyPI JSON metadata; distinguish partial, unsupported and unavailable capabilities.
+- Add parser fixtures, local native integration tests, benchmarks and documentation. No Cargo/Rust adapter or new runtime dependencies.
+
 ## 0.7.0 (unreleased)
 
 - Add project-scoped instruction and documentation discovery, capability-aware context profiles and task-specific lexical candidates.

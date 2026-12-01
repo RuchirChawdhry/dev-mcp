@@ -85,6 +85,9 @@ def test_mcp_shared_services(service, make_project):
                 "agent_clear_snapshot",
                 "agent_hook_config",
                 "agent_doctor",
+                "search_packages",
+                "package_dependencies",
+                "package_documentation",
             }
             result = await client.call_tool("project_context", {"project": str(root)})
             assert expected.id in str(result)

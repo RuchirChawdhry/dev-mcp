@@ -24,3 +24,5 @@ Dev MCP is standalone developer infrastructure. Every capability must reduce age
 - Use template_origin, template_answers, template_features and template_status for Copier-generated projects. Review plan_update before a deliberate native Copier update; never recopy over an existing project or automatically trust template code. Read docs/copier.md.
 
 - Use agent_context for concise onboarding; resolve applicable nested instructions with agent_instructions before edits. Save only explicit task checkpoint notes, not transcripts or secrets. Read docs/agent.md.
+
+- Before reinventing common functionality, use search_packages, package_dependencies and package_documentation. These inspect metadata only; do not confuse registry declarations with installed dependencies. See docs/packages.md.
