@@ -12,3 +12,5 @@ Dev MCP is standalone developer infrastructure. Every capability must reduce age
 - This tool has its own CLI; Task is a supported project runner, not Dev MCP's own command interface.
 - Avoid unnecessary abstractions. Add focused regression tests and benchmark performance-sensitive changes.
 - Read docs/architecture.md and docs/commands.md. Keep these and llms.txt current.
+
+- Execute only public project Tasks for globally trusted roots; never change trusted_projects on an agent's own initiative. Do not treat discovery as execution authorization. Read docs/execution.md before changing execution or verification tools.
