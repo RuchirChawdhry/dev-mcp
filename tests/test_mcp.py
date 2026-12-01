@@ -112,7 +112,7 @@ def test_standalone_stdio_transport(service, make_project):
                 listed = await session.list_tools()
                 assert "project_context" in {tool.name for tool in listed.tools}
                 response = await session.call_tool("project_context", {"project": registered.id})
-                assert not response.isError
+                assert not response.is_error
                 assert registered.id in str(response)
                 assert registered.name in str(response)
 

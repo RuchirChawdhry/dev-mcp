@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.8.0"`. The package is not yet published to PyPI.
+Install the released version from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.8.1"`. The package is not yet published to PyPI.
 
 ## Agent integration
 

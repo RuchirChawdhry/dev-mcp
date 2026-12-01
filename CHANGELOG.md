@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Replace deprecated MCP CallToolResult.isError access with is_error in the stdio integration test.
+
 ## 0.8.0 (unreleased)
 
 - Add exactly three package discovery operations for Python, npm/pnpm, APT, vcpkg, Conan, pkg-config, WinGet, Scoop, Homebrew on Linux/macOS, .NET, LuaRocks and Go.
