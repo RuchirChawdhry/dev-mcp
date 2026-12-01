@@ -148,3 +148,25 @@ def available_tools(project: Project) -> AgentTools:
         add("failing_runs", "Inspect failed Actions runs", "dev-mcp forge failures", bool(shutil.which(cli)))
         add("list_issues", "Inspect repository issues", "dev-mcp forge issues", bool(shutil.which(cli)))
     return result
+
+
+def capability_sections(project: Project, instructions: Instructions) -> list[ContextSection]:
+    tools = available_tools(project)
+    docs = documentation(project, instructions)
+    sections = [ContextSection(name="tools", text="Relevant tools: " +
+        "; ".join(f"{row.name}: {row.purpose}" for row in tools.tools if row.available is not False))]
+    if docs.references:
+        sections.append(ContextSection(name="documentation", text="Documentation: " +
+            "; ".join(row.path for row in docs.references[:12])))
+    try:
+        forge = forge_target(project)
+    except (ValueError, OSError):
+        forge = None
+    if forge and forge.provider == "gitea":
+        sections.insert(0, ContextSection(name="forge", text="Gitea: " + forge.host +
+            "; use tea, not gh. Official docs: https://docs.gitea.com/ https://docs.gitea.com/api/." +
+            (" Local Swagger: http://git.local/api/swagger (verify scheme/port against remote)." if forge.host == "git.local" else "")))
+    elif forge:
+        sections.insert(0, ContextSection(name="forge", text="GitHub: " + forge.host +
+            "; use gh. https://cli.github.com/manual/"))
+    return sections
