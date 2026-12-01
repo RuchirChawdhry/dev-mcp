@@ -1,0 +1,25 @@
+name: Publish v0.9.0
+on:
+  push:
+    branches: [release/v0.9.0]
+    paths: [.github/workflows/publish-v090.yml]
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'RuchirChawdhry/dev-mcp' && github.ref == 'refs/heads/release/v0.9.0'
+    runs-on: ubuntu-slim
+    permissions:
+      contents: write
+    steps:
+      - name: Publish validated main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          data = {"tag_name": "v0.9.0", "target_commitish": "9a32bf6e9b874351d7333d4009011db7f83fe955", "name": "v0.9.0", "body": "Agent-first CLI, curated 28-tool MCP interface, Codex and Claude Code installation and environment forwarding. All previous CLI operations retained. Full suite: 100 passed. Focused regression suite: 47 passed.", "draft": False, "prerelease": False}
+          request = urllib.request.Request("https://api.github.com/repos/RuchirChawdhry/dev-mcp/releases", data=json.dumps(data).encode(), headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"}, method="POST")
+          with urllib.request.urlopen(request, timeout=30) as response:
+              print(json.load(response)["html_url"])
+          PY
