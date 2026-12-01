@@ -1,13 +1,9 @@
-import asyncio
 import json
 import shutil
 import subprocess
 import sys
 
 import pytest
-from fastmcp import Client
-
-from dev_mcp.server import create_server
 
 
 def git(root, *args):
@@ -139,7 +135,7 @@ def test_real_generated_project_inspection(service, copier_fixture):
         row.scope == "template" and row.path == "template/AGENTS.md" for row in docs.documents
     )
     assert any(row.scope == "project" and row.path == "AGENTS.md" for row in docs.documents)
-    assert "template_answers" in service.context_summary(project).summary
+    assert "dev-mcp copier answers" in service.context_summary(project).summary
 
 
 def test_customization_and_read_only_plans(service, copier_fixture, tmp_path):
@@ -169,7 +165,7 @@ def test_customization_and_read_only_plans(service, copier_fixture, tmp_path):
     assert not service.plan_generation(str(template), str(project)).ready_for_review
 
 
-def test_copier_cli_mcp_parity(service, copier_fixture):
+def test_copier_cli_service_parity(service, copier_fixture):
     template, project = map(str, copier_fixture)
     process = subprocess.run(
         [
@@ -190,14 +186,9 @@ def test_copier_cli_mcp_parity(service, copier_fixture):
     )
     assert json.loads(process.stdout)["latest_local_stable"] == "v2.0.0"
 
-    async def verify():
-        async with Client(create_server(service)) as client:
-            result = await client.call_tool(
-                "template_status", {"project": project, "template": template}
-            )
-            assert "v2.0.0" in str(result)
-
-    asyncio.run(verify())
+    assert json.loads(process.stdout) == service.template_status(project, template).model_dump(
+        mode="json"
+    )
 
 
 def test_unavailable_and_secret_answers(service, make_project, tmp_path):

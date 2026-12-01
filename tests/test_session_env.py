@@ -135,23 +135,25 @@ def test_real_stdio_session_bus_recovery(tmp_path, monkeypatch, transport):
 
     async def call():
         args = ["-m", "dev_mcp", "serve"]
-        inputs = {"project": str(root), "task": "probe", "timeout": 15}
+        inputs = {"project": str(root), "tasks": ["probe"], "timeout": 15}
         if transport == "sdk":
             params = StdioServerParameters(command=sys.executable, args=args, env=env)
             async with stdio_client(params) as (reader, writer):
                 async with ClientSession(reader, writer) as session:
                     await session.initialize()
-                    return await session.call_tool("run_task", inputs)
+                    return await session.call_tool("run_tasks", inputs)
         async with Client(
             StdioTransport(command=sys.executable, args=args, env=env, keep_alive=False),
             timeout=30,
         ) as client:
-            return await client.call_tool("run_task", inputs)
+            return await client.call_tool("run_tasks", inputs)
 
     with isolated_bus(directory):
         response = asyncio.run(asyncio.wait_for(call(), timeout=45))
         assert not response.is_error, response
         payload = response.structured_content or json.loads(response.content[0].text)
+        assert payload["ok"], payload
+        payload = payload["results"][0]
         assert payload["state"] == "succeeded", payload
         assert f"unix:path={directory}/bus" in payload["stdout"]
         assert "org.freedesktop.DBus" in payload["stdout"]

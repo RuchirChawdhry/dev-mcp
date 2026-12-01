@@ -32,6 +32,7 @@ forge_app = App(name="forge")
 copier_app = App(name="copier")
 agent_app = App(name="agent")
 packages_app = App(name="packages")
+client_app = App(name="client")
 for group in (
     projects,
     project_app,
@@ -51,6 +52,7 @@ for group in (
     copier_app,
     agent_app,
     packages_app,
+    client_app,
 ):
     app.command(group)
 
@@ -67,9 +69,9 @@ def emit(value: BaseModel | list[BaseModel], as_json: bool) -> None:
         Console().print(Pretty(data, expand_all=True))
 
 
-def invoke(action: Callable, as_json: bool, *args):
+def invoke_local(action: Callable, as_json: bool, *args):
     try:
-        value = action(DevelopmentService(), *args)
+        value = action(*args)
     except Exception as exc:
         # CLI errors never masquerade as successful JSON results.
         if as_json:
@@ -79,6 +81,10 @@ def invoke(action: Callable, as_json: bool, *args):
         raise SystemExit(1) from None
     emit(value, as_json)
     return value
+
+
+def invoke(action: Callable, as_json: bool, *args):
+    return invoke_local(lambda: action(DevelopmentService(), *args), as_json)
 
 
 @app.command
@@ -175,6 +181,21 @@ def run_task(
 ):
     result = invoke(DevelopmentService.run_task, json, project, task, timeout, args)
     if result.state != "succeeded":
+        raise SystemExit(1)
+
+
+@tasks.command(name="run-many")
+def run_tasks(
+    project: str,
+    tasks: list[str],
+    *,
+    timeout: int = 300,
+    args: list[str] | None = None,
+    json: bool = False,
+):
+    """Run 1–10 public tasks in order, stopping on failure; arguments require one task."""
+    result = invoke(DevelopmentService.run_tasks, json, project, tasks, timeout, args)
+    if not result.ok:
         raise SystemExit(1)
 
 
@@ -578,6 +599,14 @@ def agent_snapshot(
     )
 
 
+@agent_app.command(name="checkpoints")
+def list_checkpoints(
+    project: str, *, client: AgentClient | None = None, limit: int = 10, json: bool = False
+):
+    """List nonexpired checkpoint metadata for one project."""
+    invoke(DevelopmentService.list_checkpoints, json, project, client, limit)
+
+
 @agent_app.command(name="restore")
 def agent_restore(
     project: str,
@@ -653,6 +682,52 @@ def package_documentation(
 ):
     """Find package documentation and project URLs."""
     invoke(DevelopmentService.package_documentation, json, package, ecosystem, project)
+
+
+@app.command
+def install(
+    client: AgentClient,
+    *,
+    config_file: str | None = None,
+    dry_run: bool = False,
+    json: bool = False,
+):
+    """Install or repair the user-level Dev MCP registration, without starting the agent."""
+    from .client_config import configure_client
+
+    invoke_local(configure_client, json, client, config_file, dry_run, False)
+
+
+@app.command
+def uninstall(
+    client: AgentClient,
+    *,
+    config_file: str | None = None,
+    dry_run: bool = False,
+    json: bool = False,
+):
+    """Remove only the user-level Dev MCP registration; keep the installed CLI."""
+    from .client_config import configure_client
+
+    invoke_local(configure_client, json, client, config_file, dry_run, True)
+
+
+@client_app.command(name="status")
+def client_status(client: AgentClient, *, config_file: str | None = None, json: bool = False):
+    """Inspect registration and forwarding names without launching an MCP process."""
+    from .client_config import inspect_client
+
+    invoke_local(inspect_client, json, client, config_file)
+
+
+@client_app.command(name="verify")
+def client_verify(client: AgentClient, *, config_file: str | None = None, json: bool = False):
+    """Probe the registered executable over local stdio without launching the agent."""
+    from .client_probe import verify_client
+
+    result = invoke_local(verify_client, json, client, config_file)
+    if not result.connected:
+        raise SystemExit(1)
 
 
 def main():

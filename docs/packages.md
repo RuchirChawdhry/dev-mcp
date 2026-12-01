@@ -5,8 +5,8 @@ Dev MCP v0.8 exposes exactly three package operations. It is a read-only conveni
 | MCP | CLI |
 | --- | --- |
 | search_packages(query, ecosystem, project, limit) | dev-mcp packages search QUERY |
-| package_dependencies(package, ecosystem, project) | dev-mcp packages dependencies PACKAGE |
-| package_documentation(package, ecosystem, project) | dev-mcp packages documentation PACKAGE |
+| package_deps(package, ecosystem, project) | dev-mcp packages dependencies PACKAGE |
+| search_package_docs(package, ecosystem, project) | dev-mcp packages documentation PACKAGE |
 
 All commands accept --ecosystem and --project, and --json. The default search limit is 10 (maximum 20). Explicit ecosystems do not require a registered project. Without an ecosystem, Dev MCP infers it from an unambiguous project's detected stack and manifests. Mixed stacks or ambiguous C/C++ package managers require an explicit selection; it does not silently pick a registry.
 

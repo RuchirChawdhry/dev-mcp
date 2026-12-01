@@ -4,7 +4,7 @@ import re
 import time
 
 from .agent_context import instruction_files
-from .agent_models import AgentClient, Snapshot
+from .agent_models import AgentClient, CheckpointInventory, CheckpointSummary, Snapshot
 from .execution import redact
 from .models import Project
 from .registry import Registry
@@ -79,6 +79,39 @@ class SnapshotStore:
                 (project.id, client, session, time.time() - TTL_SECONDS),
             ).fetchone()
         return Snapshot.model_validate_json(row[0]) if row else None
+
+    def list(
+        self, project: Project, client: AgentClient | None = None, limit: int = 10
+    ) -> CheckpointInventory:
+        if not 1 <= limit <= 50:
+            raise ValueError("limit must be 1–50")
+        if client is not None and client not in {"codex", "claude"}:
+            raise ValueError("Invalid client")
+        query = "SELECT payload FROM agent_snapshots WHERE project_id=? AND saved_at>=?"
+        params = [project.id, time.time() - TTL_SECONDS]
+        if client is not None:
+            query += " AND client=?"
+            params.append(client)
+        query += " ORDER BY saved_at DESC, client, session LIMIT ?"
+        params.append(limit + 1)
+        with self.registry.connect() as db:
+            self.prepare(db)
+            rows = db.execute(query, params).fetchall()
+        checkpoints = []
+        for row in rows[:limit]:
+            snap = Snapshot.model_validate_json(row[0])
+            checkpoints.append(
+                CheckpointSummary(
+                    client=snap.client,
+                    session=snap.session,
+                    saved_at=snap.saved_at,
+                    task=snap.task,
+                    target=snap.target,
+                )
+            )
+        return CheckpointInventory(
+            project_id=project.id, checkpoints=checkpoints, truncated=len(rows) > limit
+        )
 
     def clear(self, project: Project, client: AgentClient, session: str) -> bool:
         validate_session(client, session)

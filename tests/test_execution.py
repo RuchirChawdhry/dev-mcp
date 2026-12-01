@@ -191,3 +191,29 @@ def test_direct_spawn_baseline(benchmark, trusted_projects, fake_task):
 
     result = benchmark.pedantic(spawn, rounds=5, iterations=1)
     assert result.returncode == 0
+
+
+def test_run_tasks_batch(service, trusted_projects, fake_task, make_project):
+    root = str(trusted_projects[0])
+    with pytest.raises(ValueError, match="public"):
+        service.run_tasks(root, ["check", "private"])
+    assert not service.task_results(root)
+    with pytest.raises(ValueError, match="not trusted"):
+        service.run_tasks(str(make_project("untrusted-batch")), ["check"])
+    with pytest.raises(ValueError, match="1–10"):
+        service.run_tasks(root, [])
+    with pytest.raises(ValueError, match="single task"):
+        service.run_tasks(root, ["check", "test"], args=["example"])
+    batch = service.run_tasks(root, ["check", "bad", "check"])
+    assert not batch.ok
+    assert [row.task for row in batch.results] == ["check", "bad"]
+    assert batch.skipped == ["check"]
+    assert len(service.task_results(root)) == 2
+    cli = subprocess.run(
+        [sys.executable, "-m", "dev_mcp", "tasks", "run-many", root, "check", "test", "--json"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert cli.returncode == 0, cli.stdout + cli.stderr
+    assert [row["task"] for row in json.loads(cli.stdout)["results"]] == ["check", "test"]

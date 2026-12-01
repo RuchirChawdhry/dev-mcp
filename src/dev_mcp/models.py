@@ -179,6 +179,13 @@ class ExecutionResult(Model):
     detail: str | None = None
 
 
+class TaskBatchResult(Model):
+    project_id: str
+    ok: bool
+    results: list[ExecutionResult] = Field(default_factory=list)
+    skipped: list[str] = Field(default_factory=list)
+
+
 class CancellationResult(Model):
     project_id: str
     execution_id: str

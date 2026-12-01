@@ -73,6 +73,18 @@ class Snapshot(Model):
     instruction_hashes: dict[str, str] = Field(default_factory=dict)
 
 
+class CheckpointSummary(Model):
+    client: AgentClient
+    session: str
+    saved_at: float
+    target: str | None = None
+    task: str | None = None
+
+
+class CheckpointInventory(AdapterResult):
+    checkpoints: list[CheckpointSummary] = Field(default_factory=list)
+
+
 class RestoredContext(AdapterResult):
     context: AgentContext
     snapshot_found: bool = False
