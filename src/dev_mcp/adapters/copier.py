@@ -207,7 +207,7 @@ class CopierAdapter:
     def capability(self, project: Project) -> AdapterCapability | None:
         file, _ = answers(project)
         if file or any((project.root / name).is_file() for name in CONFIG_NAMES):
-            return AdapterCapability(name="copier", operations=["template_origin", "template_answers", "template_status",
+            return AdapterCapability(name="copier", operations=["template_origin", "template_answers", "template_features", "template_status",
                 "template_compare", "template_dependencies", "template_docs", "template_doctor",
                 "plan_generation", "plan_update"], evidence=[file or "Copier configuration"])
         return None

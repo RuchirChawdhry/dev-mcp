@@ -27,6 +27,7 @@ ui = App(name="ui")
 database_app = App(name="database")
 environment_app = App(name="environment")
 forge_app = App(name="forge")
+copier_app = App(name="copier")
 for group in (
     projects,
     project_app,
@@ -43,6 +44,7 @@ for group in (
     database_app,
     environment_app,
     forge_app,
+    copier_app,
 ):
     app.command(group)
 
@@ -423,6 +425,66 @@ def list_issues(
 ):
     """Show repository issues."""
     invoke(DevelopmentService.list_issues, json, project, state, limit)
+
+
+@copier_app.command(name="origin")
+def template_origin(project: str, *, template: str | None = None, json: bool = False):
+    """Discover recorded Copier source and revision."""
+    invoke(DevelopmentService.template_origin, json, project, template)
+
+
+@copier_app.command(name="answers")
+def template_answers(project: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Inspect static questions and non-secret saved answers."""
+    invoke(DevelopmentService.template_answers, json, project, template, ref)
+
+
+@copier_app.command(name="features")
+def template_features(project: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Discover enabled, disabled and unknown feature flags."""
+    invoke(DevelopmentService.template_features, json, project, template, ref)
+
+
+@copier_app.command(name="status")
+def template_status(project: str, *, template: str | None = None, json: bool = False):
+    """Inspect locally available versions and update candidates."""
+    invoke(DevelopmentService.template_status, json, project, template)
+
+
+@copier_app.command(name="compare")
+def template_compare(project: str, *, template: str | None = None, ref: str | None = None, limit: int = 100, json: bool = False):
+    """Compare static template layout and literal files with the generated project."""
+    invoke(DevelopmentService.template_compare, json, project, template, ref, limit)
+
+
+@copier_app.command(name="dependencies")
+def template_dependencies(project: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Identify feature-conditioned dependency candidates."""
+    invoke(DevelopmentService.template_dependencies, json, project, template, ref)
+
+
+@copier_app.command(name="docs")
+def template_docs(project: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Locate project and template documentation and instructions."""
+    invoke(DevelopmentService.template_docs, json, project, template, ref)
+
+
+@copier_app.command(name="doctor")
+def template_doctor(project: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Check static Copier compatibility and review requirements."""
+    invoke(DevelopmentService.template_doctor, json, project, template, ref)
+
+
+@copier_app.command(name="plan-copy")
+def plan_generation(project: str, destination: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Plan Copier generation without running it."""
+    invoke(DevelopmentService.plan_generation, json, project, destination, template, ref)
+
+
+@copier_app.command(name="plan-update")
+def plan_update(project: str, *, template: str | None = None, ref: str | None = None, json: bool = False):
+    """Plan a Copier update without running it."""
+    invoke(DevelopmentService.plan_update, json, project, template, ref)
 
 
 def main():
