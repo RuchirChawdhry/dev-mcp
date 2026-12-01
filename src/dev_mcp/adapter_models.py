@@ -47,3 +47,14 @@ class ImportReference(SourceLocation):
 
 class ImportInventory(AdapterResult):
     imports: list[ImportReference] = Field(default_factory=list)
+
+
+class Entrypoint(SourceLocation):
+    module: str
+    name: str
+    kind: Literal["application", "router"]
+    prefix: str = ""
+
+
+class EntrypointInventory(AdapterResult):
+    entrypoints: list[Entrypoint] = Field(default_factory=list)
