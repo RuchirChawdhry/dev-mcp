@@ -1,0 +1,13 @@
+# Agent instructions
+
+Dev MCP is standalone developer infrastructure. Every capability must reduce agent time, tokens, exploration or errors.
+
+- Use Python, uv, Cyclopts, FastMCP, Pydantic, ruamel.yaml, SQLite, pytest, pytest-json-ctrf and Ruff.
+- Put shared logic in services. CLI and MCP are adapters; preserve operation and output parity.
+- Never use process-global project selection or change cwd. Resolve a canonical project/worktree for each call.
+- Keep discovery static. Never execute Taskfiles, import application code or install dependencies during discovery.
+- Keep output bounded and machine readable. Do not report registry snapshots as live inspection.
+- Use `uv run ruff check .` and `uv run pytest --ctrf report.json --benchmark-json=benchmarks.json` before reporting completion.
+- This tool has its own CLI; Task is a supported project runner, not Dev MCP's own command interface.
+- Avoid unnecessary abstractions. Add focused regression tests and benchmark performance-sensitive changes.
+- Read docs/architecture.md and docs/commands.md. Keep these and llms.txt current.

@@ -1,1 +1,51 @@
-# dev-mcp
+# Dev MCP
+
+Standalone local development intelligence for humans, scripts and AI agents. One installation, multiple projects. The Cyclopts CLI and FastMCP stdio server share typed Pydantic services. No project needs to vendor this code.
+
+## Install and inspect
+
+During development, from this repository:
+
+```sh
+uv sync
+uv run dev-mcp --help
+uv run dev-mcp doctor --json
+uv run dev-mcp discover ~/projects --register --json
+uv run dev-mcp projects list --json
+uv run dev-mcp project context ./ --json
+```
+
+After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.1.0"`. The package is not yet published to PyPI.
+
+## Agent integration
+
+Configure your client to run `dev-mcp serve` as a local stdio MCP server. Use the absolute installed executable path if the client's PATH differs.
+
+```json
+{
+  "mcpServers": {
+    "dev-mcp": {
+      "command": "dev-mcp",
+      "args": ["serve"]
+    }
+  }
+}
+```
+
+Discover projects, then pass their returned ID or explicit path to tools. Never switch a global active project. Omitted selectors resolve from the server's startup working directory, not from an agent's terminal after it changes directory. Registration stores a snapshot; inspection refreshes metadata from disk. Same-name projects and worktrees remain distinct.
+
+See [configuration](docs/configuration.md), [commands and tools](docs/commands.md) and [architecture](docs/architecture.md).
+
+## Development
+
+```sh
+uv run ruff check .
+uv run pytest --ctrf report.json --benchmark-json=benchmarks.json
+uv build
+```
+
+The benchmark suite measures synthetic project discovery and context lookup, not agentic throughput yet.
+
+## Scope of v0.1
+
+Static discovery and metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. No task execution, arbitrary shell tool, project source rewriting, indexing, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.

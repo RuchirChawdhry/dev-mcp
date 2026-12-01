@@ -1,0 +1,22 @@
+# CLI and MCP operations
+
+Every inspection operation returns a typed response. Pass --json for machine-readable CLI output; CLI errors produce a nonzero exit code.
+
+| CLI | MCP |
+| --- | --- |
+| dev-mcp discover [path] | discover_projects |
+| dev-mcp projects list | list_projects |
+| dev-mcp projects register PATH | register_project |
+| dev-mcp projects unregister PROJECT | unregister_project |
+| dev-mcp config add-workspace PATH | add_workspace |
+| dev-mcp project context [PROJECT] | project_context |
+| dev-mcp project capabilities [PROJECT] | project_capabilities |
+| dev-mcp project structure [PROJECT] | project_structure |
+| dev-mcp tasks list [PROJECT] | list_tasks |
+| dev-mcp git status [PROJECT] | git_status |
+| dev-mcp doctor | doctor |
+| dev-mcp context summary [PROJECT] | context_summary |
+
+PROJECT is a registered ID, unique registered name or explicit path. Use ./relative for an explicit relative path. Discovery accepts --max-depth and --register. Structure accepts --max-depth and --limit. Registry changes are explicit. Discovery without a path scans configured workspace roots or the current directory.
+
+After agent compaction, recover the project ID and call context_summary. This contains stable project context and a compact live Git status summary, not previous conversation history. See README for stdio configuration.
