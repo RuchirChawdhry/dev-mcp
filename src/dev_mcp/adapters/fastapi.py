@@ -3,10 +3,11 @@
 import ast
 import json
 
-from ..adapter_models import AdapterCapability, ContractOperation, Endpoint, EndpointDetail, EndpointInventory, Entrypoint, EntrypointInventory, OpenAPIResult
+from ..adapter_models import AdapterCapability, ContractOperation, Endpoint, EndpointDetail, EndpointInventory, Entrypoint, EntrypointInventory, OpenAPIResult, Usage, UsageInventory
 from ..config import load_project
 from ..models import Project
-from .common import MAX_ITEMS, call_name, json_document, literal, local_path, python_trees, read_document
+from ..symbols import is_test_path
+from .common import MAX_ITEMS, call_name, json_document, literal, local_path, python_trees, read_document, sources
 from .python import module_name
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace", "websocket"}
@@ -244,4 +245,26 @@ def inspect_endpoint(project: Project, method: str, path: str) -> EndpointDetail
         result.truncated |= bool(queue)
     else:
         result.warnings.append("No matching saved OpenAPI operation.")
+    return result
+
+
+def endpoint_consumers(project: Project, path: str, limit: int = 50) -> UsageInventory:
+    if not path.startswith("/") or len(path) > 500 or not 1 <= limit <= MAX_ITEMS:
+        raise ValueError("Provide a literal endpoint path and limit 1–200")
+    prefix = path.split("{", 1)[0].rstrip("/")
+    if not prefix:
+        raise ValueError("Endpoint has no sufficiently specific literal prefix")
+    texts, warnings, truncated = sources(project, {"javascript", "typescript", "svelte", "vue", "python"})
+    result = UsageInventory(project_id=project.id, warnings=warnings, truncated=truncated)
+    for file, content in sorted(texts.items()):
+        if "/generated/" in file or file.startswith("app/"):
+            continue
+        for line, raw in enumerate(content.splitlines(), 1):
+            if prefix in raw:
+                if len(result.usages) >= limit:
+                    result.truncated = True
+                    return result
+                result.usages.append(Usage(path=file, line=line, kind="test" if is_test_path(file) else "consumer",
+                    detail="Literal endpoint path/prefix occurrence"))
+    result.warnings.append("Candidate consumers only; not resolved network calls.")
     return result

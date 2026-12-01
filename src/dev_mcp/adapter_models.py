@@ -95,3 +95,12 @@ class OpenAPIResult(AdapterResult):
     generated_types: str | None = None
     missing_generated_paths: list[str] = Field(default_factory=list)
     comparison: Literal["saved-artifact", "unavailable"] = "unavailable"
+
+
+class Usage(SourceLocation):
+    kind: str
+    detail: str = ""
+
+
+class UsageInventory(AdapterResult):
+    usages: list[Usage] = Field(default_factory=list)
