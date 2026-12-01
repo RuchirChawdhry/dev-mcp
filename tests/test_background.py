@@ -380,3 +380,22 @@ def test_catalog_resumes_committed_batches(service, git_project, binary):
     with service.index.connect() as db:
         assert db.execute("SELECT count(*) FROM files").fetchone()[0] >= 132
         assert db.execute("SELECT complete FROM indexed_projects").fetchone()[0]
+
+
+# Verify repeated catalog requests keep the same Go process alive.
+def test_persistent_catalog_session(service, git_project, binary):
+    from dev_mcp.background import CatalogSession, catalog_projects, dispatch_catalog
+
+    projects = catalog_projects(service, [git_project])
+    session = CatalogSession(service, binary)
+    try:
+        assert dispatch_catalog(service, binary, projects, session)
+        pid = session.process.pid
+        (git_project / "logic.py").write_text("def persistent_delta(): pass\n", encoding="utf-8")
+        assert dispatch_catalog(
+            service, binary, [{**projects[0], "Paths": ["logic.py"]}], session
+        )
+        assert session.process.pid == pid
+        assert service.search_code(str(git_project), "persistent_delta", refresh_index=False).hits
+    finally:
+        session.close()

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from queue import Empty, Queue
 from threading import Event, Thread
 
 from platformdirs import user_data_path
@@ -157,25 +158,93 @@ def catalog_once(service, binary, roots=None):
     return dispatch_catalog(service, binary, catalog_projects(service, roots))
 
 
+class CatalogSession:
+    # Reuse a single Go process, connection and compiled policy cache across events.
+    def __init__(self, service, binary):
+        self.command = [binary, "--db", str(service.index.path), "--stream"]
+        self.process = None
+        self.reader = None
+        self.replies = Queue()
+
+    # Transfer line-framed responses from blocking stdout into a timed request queue.
+    def start(self):
+        self.process = subprocess.Popen(
+            self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1
+        )
+        self.replies = Queue()
+        process, replies = self.process, self.replies
+
+        # Report EOF so the caller can restart a failed indexer immediately.
+        def read():
+            try:
+                for line in process.stdout:
+                    replies.put(line)
+            finally:
+                replies.put(None)
+
+        self.reader = Thread(target=read, daemon=True)
+        self.reader.start()
+
+    # Close the old process before recovery or supervisor shutdown.
+    def close(self):
+        if self.process is None:
+            return
+        if self.process.poll() is None:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
+        self.reader.join(timeout=5)
+        self.process.stdin.close()
+        self.process.stdout.close()
+        self.process = None
+
+    # Submit a bounded request; failed IPC forces reconciliation on a fresh process.
+    def request(self, projects):
+        try:
+            if self.process is None or self.process.poll() is not None:
+                self.close()
+                self.start()
+            self.process.stdin.write(json.dumps(projects) + "\n")
+            self.process.stdin.flush()
+            line = self.replies.get(timeout=600)
+            if line is None:
+                raise ValueError("Go indexer exited")
+            response = json.loads(line)
+            for result in response.get("Results") or []:
+                print(json.dumps(result), file=sys.stderr)
+            return response["OK"]
+        except (OSError, ValueError, Empty) as exc:
+            print(f"Catalog session failed: {exc}", file=sys.stderr)
+            self.close()
+            return False
+
+
 # Submit only the selected projects or notified paths to the Go indexer.
-def dispatch_catalog(service, binary, projects):
+def dispatch_catalog(service, binary, projects, session=None):
     if not projects:
         return True
     heartbeat(service, "cataloguing")
-    result = subprocess.run(
-        [binary, "--db", str(service.index.path)],
-        input=json.dumps(projects),
-        text=True,
-        timeout=600,
-        stdout=subprocess.PIPE,
-        check=False,
-    )
-    if result.stdout:
-        print(result.stdout, end="", file=sys.stderr)
-    if result.returncode == 0:
+    if session is not None:
+        ok = session.request(projects)
+    else:
+        result = subprocess.run(
+            [binary, "--db", str(service.index.path)],
+            input=json.dumps(projects),
+            text=True,
+            timeout=600,
+            stdout=subprocess.PIPE,
+            check=False,
+        )
+        if result.stdout:
+            print(result.stdout, end="", file=sys.stderr)
+        ok = result.returncode == 0
+    if ok:
         knip_worker.enqueue(service, [item for item in projects if item.get("Knip")])
-    heartbeat(service, "ready" if result.returncode == 0 else "catalog incomplete")
-    return result.returncode == 0
+    heartbeat(service, "ready" if ok else "catalog incomplete")
+    return ok
 
 
 # Distinguish checkout and exclusion changes from routine source edits.
@@ -298,6 +367,7 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
 
     stop = Event()
     workers = {}
+    session = CatalogSession(service, binary)
 
     # Keep signal handling limited to the supervisor; children are stopped in finally.
     # Translate service termination into orderly child shutdown.
@@ -356,16 +426,17 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
                     projects = {
                         Path(item["Root"]): item for item in catalog_projects(service, roots)
                     }
-                    ok = dispatch_catalog(service, binary, list(projects.values()))
+                    ok = dispatch_catalog(service, binary, list(projects.values()), session)
                 else:
                     pending = changed_projects(service, roots, projects, changes)
-                    ok = dispatch_catalog(service, binary, pending)
+                    ok = dispatch_catalog(service, binary, pending, session)
                 if not ok:
                     # An interrupted batch is incomplete and must be reconciled on recovery.
                     projects = None
                 supervise()
     finally:
         stop.set()
+        session.close()
         thread.join(timeout=35)
         for child in workers.values():
             if child.poll() is None:

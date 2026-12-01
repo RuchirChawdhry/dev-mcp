@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,15 +90,38 @@ func commitBatch(db *sql.DB, p project, out *result, items []candidate, remove [
 	return tx.Commit()
 }
 
-// Reconcile a project, or update only the paths supplied by the native watcher.
-func catalog(db *sql.DB, p project) (result, error) {
-	out := result{Project: p.ID, Complete: true}
+type compiledPolicy struct {
+	globs    []string
+	patterns []*regexp.Regexp
+}
+
+var policies = map[string]compiledPolicy{}
+
+// Compile a project's exclusions only when its configuration changes.
+func policyFor(p project) ([]*regexp.Regexp, error) {
+	if cached, ok := policies[p.ID]; ok && slices.Equal(cached.globs, p.Exclude) {
+		return cached.patterns, nil
+	}
 	patterns := []*regexp.Regexp{}
 	for _, e := range p.Exclude {
 		if strings.Contains(e, "[") {
-			return out, fmt.Errorf("character-class exclusions require migration to * or ?; refusing to index")
+			return nil, fmt.Errorf("character-class exclusions require migration to * or ?; refusing to index")
 		}
 		patterns = append(patterns, pattern(e))
+	}
+	if len(policies) >= 4096 {
+		clear(policies)
+	}
+	policies[p.ID] = compiledPolicy{slices.Clone(p.Exclude), patterns}
+	return patterns, nil
+}
+
+// Reconcile a project, or update only the paths supplied by the native watcher.
+func catalog(db *sql.DB, p project) (result, error) {
+	out := result{Project: p.ID, Complete: true}
+	patterns, err := policyFor(p)
+	if err != nil {
+		return out, err
 	}
 	var priorComplete bool
 	if p.Paths != nil {
