@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dev MCP local evidence
+report.json
+benchmarks.json
+coverage.json
