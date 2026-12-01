@@ -39,3 +39,5 @@ Optional framework adapter fields: openapi_path, generated_types_path, database_
 Optional forge_provider and forge_remote select the forge for a project. See [forge intelligence](forge.md).
 
 Optional copier_template selects a local template checkout; copier_answers_file selects a workspace-relative answers file. See [Copier intelligence](copier.md).
+
+Agent hook configuration is printed for review; Dev MCP never automatically edits Codex or Claude Code settings. See [agent integration](agent.md).

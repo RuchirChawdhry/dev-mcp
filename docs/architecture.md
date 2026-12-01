@@ -11,3 +11,5 @@ v0.2 hardens discovery and validation. v0.3 adds controlled Task execution, shar
 Technology adapters use typed results, the bounded project source scanner and explicit project selection. Framework inspection never imports the target application. SQLite inspection is workspace-local and read-only; service probes are loopback-only and opt-in.
 
 Copier inspection is static and revision-aware. It reads local Git objects without checkout/fetch, separates literal file differences from dynamic rendering, and returns review-only plans rather than executing template code.
+
+Agent context assembly uses bounded local metadata and instruction resolution. Explicit checkpoints are keyed by project/worktree, client and session in SQLite, with seven-day restore eligibility. Hook handlers rebuild live state and never parse transcripts.

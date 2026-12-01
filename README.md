@@ -71,3 +71,7 @@ Use `dev-mcp forge runs`, `dev-mcp forge failures` and `dev-mcp forge issues` fo
 ## Copier intelligence
 
 Inspect recorded template provenance, questions, feature flags, local updates, literal customization candidates and generation/update plans. See [Copier adapter](docs/copier.md). Dev MCP does not execute Copier rendering or update commands.
+
+## Agent onboarding and recovery
+
+Use `dev-mcp agent context . --json` for compact onboarding, `agent instructions` for root-to-target rules, and `agent hook-config codex` or `agent hook-config claude` for review-only post-compaction hooks. See [agent integration](docs/agent.md).

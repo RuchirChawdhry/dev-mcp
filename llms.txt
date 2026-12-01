@@ -12,3 +12,4 @@
 - [Technology adapters](docs/adapters.md): Python, FastAPI, Svelte, SQLite and environment inspection
 - [Forge intelligence](docs/forge.md): recent Actions runs, failures and issues via gh/tea
 - [Copier intelligence](docs/copier.md): provenance, questions, features, local versions and review-only plans
+- [Agent integration](docs/agent.md): onboarding, context budgets, checkpoints and compaction hooks
