@@ -18,7 +18,9 @@ git = App(name="git")
 context = App(name="context")
 config = App(name="config")
 verification = App(name="verification")
-for group in (projects, project_app, tasks, git, context, config, verification):
+index = App(name="index")
+search = App(name="search")
+for group in (projects, project_app, tasks, git, context, config, verification, index, search):
     app.command(group)
 
 
@@ -203,6 +205,75 @@ def git_status(project: str | None = None, *, json: bool = False):
 def context_summary(project: str | None = None, *, json: bool = False):
     """Return compact context for an agent."""
     invoke(DevelopmentService.context_summary, json, project)
+
+
+@index.command(name="refresh")
+def index_refresh(project: str, *, force: bool = False, json: bool = False):
+    invoke(DevelopmentService.index_refresh, json, project, force)
+
+
+@index.command(name="stats")
+def index_stats(project: str, *, live: bool = True, json: bool = False):
+    invoke(DevelopmentService.index_stats, json, project, live)
+
+
+@index.command(name="clear")
+def index_clear(project: str, *, json: bool = False):
+    invoke(DevelopmentService.index_clear, json, project)
+
+
+@index.command(name="watch")
+def index_watch(project: str, *, seconds: int = 30, json: bool = False):
+    invoke(DevelopmentService.index_watch, json, project, seconds)
+
+
+@search.command(name="code")
+def search_code(
+    project: str, query: str, *, limit: int = 20, refresh_index: bool = True, json: bool = False
+):
+    invoke(DevelopmentService.search_code, json, project, query, limit, refresh_index)
+
+
+@search.command(name="projects")
+def search_across_projects(query: str, *, limit: int = 20, json: bool = False):
+    invoke(DevelopmentService.search_across_projects, json, query, limit)
+
+
+@search.command(name="symbols")
+def search_symbols(
+    project: str,
+    query: str = "",
+    *,
+    kind: str | None = None,
+    limit: int = 30,
+    refresh_index: bool = True,
+    json: bool = False,
+):
+    invoke(DevelopmentService.search_symbols, json, project, query, kind, limit, refresh_index)
+
+
+@search.command(name="references")
+def find_references(
+    project: str,
+    identifier: str,
+    *,
+    limit: int = 50,
+    refresh_index: bool = True,
+    json: bool = False,
+):
+    invoke(DevelopmentService.find_references, json, project, identifier, limit, refresh_index)
+
+
+@search.command(name="tests")
+def find_related_tests(
+    project: str,
+    identifier: str,
+    *,
+    limit: int = 50,
+    refresh_index: bool = True,
+    json: bool = False,
+):
+    invoke(DevelopmentService.find_related_tests, json, project, identifier, limit, refresh_index)
 
 
 def main():

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Add persistent incremental SQLite FTS5 source index and BM25-ranked retrieval.
+- Add bounded filesystem watching, index statistics, freshness and clearing.
+- Add AST/heuristic symbol discovery and lexical references and related tests.
+- Add cross-project snapshot search, CLI/MCP parity and indexing benchmarks.
+
 ## 0.3.0 (unreleased)
 
 - Add controlled execution, task inspection, arguments, cancellation and history.

@@ -2,10 +2,22 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from .code_search import code_search, cross_project_search, references, related_tests, symbol_search
 from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
 from .discovery import discover, find_root, inspect_project
 from .execution import execute
 from .execution_store import ExecutionStore
+from .index_models import (
+    CodeSearch,
+    IndexRefresh,
+    IndexStats,
+    ReferenceSearch,
+    SymbolSearch,
+    WatchResult,
+)
+from .index_store import IndexStore
+from .index_watch import watch_index
+from .indexing import clear_index, index_stats, refresh
 from .inspection import capabilities, executable_path, git_status, list_tasks, structure
 from .models import (
     CancellationResult,
@@ -37,6 +49,7 @@ class DevelopmentService:
         self.config = load_global(self.configuration)
         self.registry = Registry(registry or registry_path(self.config, self.configuration))
         self.executions = ExecutionStore(self.registry)
+        self.index = IndexStore(self.registry.path)
 
     def discover_projects(
         self, path: str | None = None, max_depth: int | None = None, register: bool = False
@@ -216,6 +229,83 @@ class DevelopmentService:
             checks.append(Diagnostic(name="registry", status="error", detail=str(exc)))
         return DoctorResult(ok=not any(check.status == "error" for check in checks), checks=checks)
 
+    def index_refresh(self, project: str, force: bool = False) -> IndexRefresh:
+        """Incrementally index a project's allowed local source files; force re-reads all candidates."""
+        return refresh(self.index, self.resolve(project), force)
+
+    def index_stats(self, project: str, live: bool = True) -> IndexStats:
+        """Report index size, snapshot timestamp and stat-based freshness."""
+        return index_stats(self.index, self.resolve(project), live)
+
+    def index_clear(self, project: str) -> IndexStats:
+        """Remove one project's persisted source index; do not delete source or registry records."""
+        return clear_index(self.index, self.resolve(project))
+
+    def index_watch(self, project: str, seconds: int = 30) -> WatchResult:
+        """Watch filesystem changes for a bounded foreground interval and refresh on events."""
+        return watch_index(self.index, self.resolve(project), seconds)
+
+    def _search_project(self, selector: str, refresh_index: bool) -> tuple[Project, list[str]]:
+        project = self.resolve(selector)
+        stats = (
+            refresh(self.index, project).stats
+            if refresh_index
+            else index_stats(self.index, project, live=False)
+        )
+        warnings = list(stats.warnings)
+        if stats.indexed_at is None:
+            warnings.append("No index exists; call index_refresh first")
+        elif not refresh_index:
+            warnings.append("Saved snapshot; refresh before relying on results")
+        elif not stats.complete:
+            warnings.append("Index is incomplete; results may omit or retain outdated entries")
+        return project, warnings
+
+    def search_code(
+        self, project: str, query: str, limit: int = 20, refresh_index: bool = True
+    ) -> CodeSearch:
+        """BM25-ranked lexical code search with relative paths and chunk line ranges."""
+        resolved, warnings = self._search_project(project, refresh_index)
+        result = code_search(self.index, [resolved.id], query, limit)
+        result.warnings.extend(warnings)
+        return result
+
+    def search_across_projects(self, query: str, limit: int = 20) -> CodeSearch:
+        """Search saved indexes of registered projects only; does not scan every workspace."""
+        return cross_project_search(self.index, self.registry, query, limit)
+
+    def search_symbols(
+        self,
+        project: str,
+        query: str = "",
+        kind: str | None = None,
+        limit: int = 30,
+        refresh_index: bool = True,
+    ) -> SymbolSearch:
+        """Find source definitions by name and kind; distinguish AST from heuristic results."""
+        resolved, warnings = self._search_project(project, refresh_index)
+        result = symbol_search(self.index, [resolved.id], query, kind, limit)
+        result.warnings.extend(warnings)
+        return result
+
+    def find_references(
+        self, project: str, identifier: str, limit: int = 50, refresh_index: bool = True
+    ) -> ReferenceSearch:
+        """Find exact lexical identifier occurrences, not a compiler-resolved call graph."""
+        resolved, warnings = self._search_project(project, refresh_index)
+        result = references(self.index, resolved.id, identifier, limit)
+        result.warnings.extend(warnings)
+        return result
+
+    def find_related_tests(
+        self, project: str, identifier: str, limit: int = 50, refresh_index: bool = True
+    ) -> ReferenceSearch:
+        """Find candidate tests mentioning an identifier; not measured coverage."""
+        resolved, warnings = self._search_project(project, refresh_index)
+        result = related_tests(self.index, resolved.id, identifier, limit)
+        result.warnings.extend(warnings)
+        return result
+
     def context_summary(self, project: str | None = None) -> ContextSummary:
         """Return a bounded live project summary suitable for agent context recovery."""
         resolved = self.resolve(project)
@@ -247,5 +337,10 @@ class DevelopmentService:
         if previous:
             last = previous[0]
             lines.append(f"Last task: {last.task}; {last.state}")
+        index = index_stats(self.index, resolved, live=False)
+        if index.indexed_at is not None:
+            lines.append(
+                f"Code index: {index.files} files, {index.symbols} symbols; refresh before search"
+            )
         lines.extend(f"Docs: {url}" for url in resolved.documentation[:8])
         return ContextSummary(project_id=resolved.id, summary="\n".join(lines)[:2500])

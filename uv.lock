@@ -420,7 +420,7 @@ wheels = [
 
 [[package]]
 name = "dev-mcp"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "cyclopts" },
@@ -429,6 +429,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "rich" },
     { name = "ruamel-yaml" },
+    { name = "watchfiles" },
 ]
 
 [package.dev-dependencies]
@@ -449,6 +450,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "rich", specifier = ">=13,<15" },
     { name = "ruamel-yaml", specifier = ">=0.18,<0.20" },
+    { name = "watchfiles", specifier = ">=1,<2" },
 ]
 
 [package.metadata.requires-dev]

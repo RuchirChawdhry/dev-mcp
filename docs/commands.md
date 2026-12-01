@@ -22,3 +22,5 @@ PROJECT is a registered ID, unique registered name or explicit path. Use ./relat
 After agent compaction, recover the project ID and call context_summary. This contains stable project context and a compact live Git status summary, not previous conversation history. See README for stdio configuration.
 
 See [execution and verification](execution.md) for the nine additional CLI/MCP operations, trust configuration, examples and limitations.
+
+See [code intelligence](indexing.md) for nine additional CLI/MCP operations for indexing and retrieval.

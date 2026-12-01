@@ -27,6 +27,7 @@ class ProjectConfig(Model):
         Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"] | None
     ) = None
     test_reports: list[str] = Field(default_factory=list)
+    index_exclude: list[str] = Field(default_factory=list)
 
 
 class GitIdentity(Model):
