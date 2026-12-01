@@ -315,6 +315,8 @@ class DevelopmentService:
 
     def index_refresh(self, project: str, force: bool = False) -> IndexRefresh:
         """Incrementally index a project's allowed local source files; force re-reads all candidates."""
+        if self.index.active():
+            raise ValueError("Background catalog is active; it refreshes Git projects automatically. Stop it for manual refresh.")
         return refresh(self.index, self.resolve(project), force)
 
     def index_stats(self, project: str, live: bool = True) -> IndexStats:
@@ -323,10 +325,14 @@ class DevelopmentService:
 
     def index_clear(self, project: str) -> IndexStats:
         """Remove one project's persisted source index; do not delete source or registry records."""
+        if self.index.active():
+            raise ValueError("Stop the background catalog before clearing an index")
         return clear_index(self.index, self.resolve(project))
 
     def index_watch(self, project: str, seconds: int = 30) -> WatchResult:
         """Watch filesystem changes for a bounded foreground interval and refresh on events."""
+        if self.index.active():
+            raise ValueError("Background catalog is already active")
         return watch_index(self.index, self.resolve(project), seconds)
 
     def _search_project(self, selector: str, refresh_index: bool) -> tuple[Project, list[str]]:
@@ -337,8 +343,15 @@ class DevelopmentService:
             else index_stats(self.index, project, live=False)
         )
         warnings = list(stats.warnings)
+        if background:
+            with self.index.connect() as db:
+                jobs = dict(db.execute("SELECT j.state,count(*) FROM analysis_jobs j JOIN files f ON f.id=j.file_id WHERE f.project_id=? GROUP BY j.state", (resolved.id,)))
+            if jobs.get("queued", 0) or jobs.get("running", 0):
+                warnings.append("AST analysis is still in progress")
+            if jobs.get("failed", 0) or jobs.get("unsupported", 0):
+                warnings.append("Some files have no AST result; inspect service status or worker details")
         if stats.indexed_at is None:
-            warnings.append("No index exists; call index_refresh first")
+            warnings.append("Awaiting automatic catalog" if background else "No index exists; call index_refresh first")
         elif not refresh_index:
             warnings.append("Saved snapshot; refresh before relying on results")
         elif not stats.complete:

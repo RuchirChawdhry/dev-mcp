@@ -33,6 +33,7 @@ copier_app = App(name="copier")
 agent_app = App(name="agent")
 packages_app = App(name="packages")
 client_app = App(name="client")
+service_app = App(name="service")
 for group in (
     projects,
     project_app,
@@ -53,6 +54,7 @@ for group in (
     agent_app,
     packages_app,
     client_app,
+    service_app,
 ):
     app.command(group)
 
@@ -728,6 +730,47 @@ def client_verify(client: AgentClient, *, config_file: str | None = None, json: 
     result = invoke_local(verify_client, json, client, config_file)
     if not result.connected:
         raise SystemExit(1)
+
+
+# Install the Go binary and owned JavaScript worker runtime from a source checkout.
+@service_app.command(name="setup")
+def service_setup(source: str, *, json: bool = False):
+    from .background import setup
+    invoke_local(setup, json, source)
+
+
+# Run the supervisor independently of MCP.
+@service_app.command(name="run")
+def service_run(*, indexer: str | None = None, js_worker: str | None = None,
+                interval: int = 15, root: list[str] | None = None,
+                once: bool = False, json: bool = False):
+    from .background import run_service
+    result = run_service(indexer, js_worker, interval, root, once)
+    if result is not None:
+        emit(result, json)
+
+
+# Show central catalog and queue state.
+@service_app.command(name="status")
+def service_status(*, json: bool = False):
+    from .background import status
+    invoke(status, json)
+
+
+# Register a persistent user-level systemd service.
+@service_app.command(name="install")
+def service_install(*, indexer: str | None = None, js_worker: str | None = None,
+                    interval: int = 15, dry_run: bool = False, start: bool = True,
+                    json: bool = False):
+    from .service_manager import install
+    invoke_local(install, json, indexer, js_worker, interval, dry_run, start)
+
+
+# Control or remove only the managed background unit.
+@service_app.command(name="control")
+def service_control(action: str, *, json: bool = False):
+    from .service_manager import control
+    invoke_local(control, json, action)
 
 
 def main():
