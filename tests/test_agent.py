@@ -54,7 +54,7 @@ def test_nested_instruction_resolution_and_docs(service, agent_project):
 def test_capabilities_and_budget(service, agent_project):
     root = str(agent_project)
     tools = service.agent_tools(root)
-    assert {"template_answers", "list_endpoints", "search_code", "list_tasks"} <= {
+    assert {"CLI: dev-mcp copier answers", "list_api_endpoints", "search_code", "list_tasks"} <= {
         row.name for row in tools.tools
     }
     service.index_refresh(root)
@@ -173,7 +173,7 @@ def test_hook_config_and_real_subprocess(service, agent_project, client):
 def test_agent_cli_mcp_parity(service, agent_project):
     root = str(agent_project)
     result = subprocess.run(
-        [sys.executable, "-m", "dev_mcp", "agent", "context", root, "--json"],
+        [sys.executable, "-m", "dev_mcp", "context", "summary", root, "--json"],
         capture_output=True,
         text=True,
         check=True,
@@ -183,8 +183,36 @@ def test_agent_cli_mcp_parity(service, agent_project):
 
     async def verify():
         async with Client(create_server(service)) as client:
-            actual = await client.call_tool("agent_context", {"project": root})
+            actual = await client.call_tool("compact_context", {"project": root})
             assert expected["project_id"] in str(actual)
             assert "agent-project" in str(actual)
+
+    asyncio.run(verify())
+
+def test_checkpoint_inventory(service, agent_project, make_project):
+    root = str(agent_project)
+    other = str(make_project("other-checkpoints"))
+    service.agent_snapshot(root, "codex", "first", "First task", completed=["Not in list"])
+    service.agent_snapshot(root, "claude", "second", "Second task")
+    service.agent_snapshot(root, "codex", "expired", "Old task")
+    service.agent_snapshot(other, "codex", "outside", "Other project")
+    with service.registry.connect() as db:
+        db.execute("UPDATE agent_snapshots SET saved_at=? WHERE session='expired'", (time.time() - 8 * 86400,))
+    result = service.list_checkpoints(root)
+    assert [row.session for row in result.checkpoints] == ["second", "first"]
+    assert "Not in list" not in result.model_dump_json()
+    assert service.list_checkpoints(root, "codex").checkpoints[0].session == "first"
+    assert service.list_checkpoints(root, limit=1).truncated
+    with pytest.raises(ValueError, match="limit"):
+        service.list_checkpoints(root, limit=51)
+    cli = subprocess.run([sys.executable, "-m", "dev_mcp", "agent", "checkpoints", root, "--json"],
+                         capture_output=True, text=True, check=True, timeout=30)
+    assert json.loads(cli.stdout) == result.model_dump(mode="json")
+
+    async def verify():
+        async with Client(create_server(service)) as client:
+            response = await client.call_tool("list_checkpoints", {"project": root})
+            assert not response.is_error
+            assert response.structured_content == result.model_dump(mode="json")
 
     asyncio.run(verify())

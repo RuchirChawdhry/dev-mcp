@@ -232,7 +232,7 @@ def test_adapter_cli_mcp_parity(service, adapter_project):
 
     async def verify():
         async with Client(create_server(service)) as client:
-            result = await client.call_tool("list_endpoints", {"project": root})
+            result = await client.call_tool("list_api_endpoints", {"project": root})
             assert "get_item" in str(result)
             assert expected["project_id"] in str(result)
 

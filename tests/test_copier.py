@@ -169,7 +169,7 @@ def test_customization_and_read_only_plans(service, copier_fixture, tmp_path):
     assert not service.plan_generation(str(template), str(project)).ready_for_review
 
 
-def test_copier_cli_mcp_parity(service, copier_fixture):
+def test_copier_cli_service_parity(service, copier_fixture):
     template, project = map(str, copier_fixture)
     process = subprocess.run(
         [
@@ -190,14 +190,7 @@ def test_copier_cli_mcp_parity(service, copier_fixture):
     )
     assert json.loads(process.stdout)["latest_local_stable"] == "v2.0.0"
 
-    async def verify():
-        async with Client(create_server(service)) as client:
-            result = await client.call_tool(
-                "template_status", {"project": project, "template": template}
-            )
-            assert "v2.0.0" in str(result)
-
-    asyncio.run(verify())
+    assert json.loads(process.stdout) == service.template_status(project, template).model_dump(mode="json")
 
 
 def test_unavailable_and_secret_answers(service, make_project, tmp_path):

@@ -130,7 +130,7 @@ def test_cli_install_status_verify_and_uninstall(tmp_path, service):
     assert cli("install", "codex")["state"] == "installed"
     assert cli("client", "status", "codex")["configured"]
     result = cli("client", "verify", "codex")
-    assert result["connected"] and result["tool_count"] == 71
+    assert result["connected"] and result["tool_count"] == 28
     assert cli("uninstall", "codex")["state"] == "removed"
     assert not cli("client", "status", "codex")["configured"]
 
