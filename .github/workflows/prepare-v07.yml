@@ -38,3 +38,5 @@ jobs:
           git push origin HEAD:refs/heads/feat/v0.7-agent-context
       - name: Test context and hook contracts
         run: uv run --locked pytest tests/test_agent.py tests/test_agent_benchmarks.py tests/test_mcp.py -q
+
+# Revalidate CLI registration after the initial focused test failure.

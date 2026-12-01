@@ -47,6 +47,7 @@ for group in (
     environment_app,
     forge_app,
     copier_app,
+    agent_app,
 ):
     app.command(group)
 

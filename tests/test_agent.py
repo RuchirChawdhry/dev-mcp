@@ -152,9 +152,10 @@ def test_hook_config_and_real_subprocess(service, agent_project, client):
             input=json.dumps(payload),
             capture_output=True,
             text=True,
-            check=True,
+            check=False,
             timeout=30,
         )
+        assert result.returncode == 0, result.stderr + result.stdout
         return json.loads(result.stdout)
 
     response = invoke(event)
