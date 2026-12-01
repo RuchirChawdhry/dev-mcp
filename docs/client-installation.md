@@ -23,9 +23,9 @@ Stop the agent client before writing its configuration; restart after installati
 
 ## Results
 
-Installation returns JSON with client, config_path, state, configured, changed, client_available, executable, forwarding names and warnings. Status inspects configuration only; it does not prove that the native client is running or connected. The verify command launches the registered executable via a local stdio transport, discovers tools and calls doctor; it forwards the standard allowlist available in the verifying process, not arbitrary custom environment settings. It does not launch Codex or Claude Code or prove that their actual sessions connected. Run /mcp in the real client to check that. No model call is needed for the local probe.
+Installation returns JSON with client, config_path, state, configured, changed, client_available, executable, forwarding names and warnings. Status inspects configuration only; it does not prove that the native client is running or connected. The verify command launches the registered executable via a local stdio transport, discovers tools and calls list_projects; it forwards the standard allowlist available in the verifying process, not arbitrary custom environment settings. It does not launch Codex or Claude Code or prove that their actual sessions connected. Run /mcp in the real client to check that. No model call is needed for the local probe.
 
-Configuration errors exit nonzero. Verify exits nonzero on failed connection or unsuccessful doctor. All operations support --json. Close clients before edits to avoid races with their own configuration writes.
+Configuration errors exit nonzero. Verify exits nonzero on failed connection . All operations support --json. Close clients before edits to avoid races with their own configuration writes.
 
 ## References
 

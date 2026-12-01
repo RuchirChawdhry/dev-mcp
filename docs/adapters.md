@@ -6,22 +6,22 @@ Dev MCP v0.5 adds read-only framework inspection behind shared Pydantic contract
 
 | CLI | MCP |
 | --- | --- |
-| dev-mcp project adapters PROJECT | list_adapters |
+| dev-mcp project adapters PROJECT | CLI-only |
 | dev-mcp python modules PROJECT | list_modules |
 | dev-mcp python imports PROJECT | list_imports |
-| dev-mcp api entrypoints PROJECT | discover_entrypoints |
-| dev-mcp api endpoints PROJECT | list_endpoints |
-| dev-mcp api endpoint PROJECT METHOD PATH | inspect_endpoint |
-| dev-mcp api contract PROJECT | inspect_openapi |
+| dev-mcp api entrypoints PROJECT | CLI-only |
+| dev-mcp api endpoints PROJECT | list_api_endpoints |
+| dev-mcp api endpoint PROJECT METHOD PATH | CLI-only |
+| dev-mcp api contract PROJECT | CLI-only |
 | dev-mcp api consumers PROJECT PATH | find_endpoint_consumers |
 | dev-mcp ui components PROJECT | list_components |
 | dev-mcp ui usage PROJECT COMPONENT | find_component_usage |
 | dev-mcp ui pages PROJECT | list_pages |
-| dev-mcp database discover PROJECT | discover_databases |
+| dev-mcp database discover PROJECT | CLI-only |
 | dev-mcp database schema PROJECT | database_schema |
 | dev-mcp database status PROJECT | database_status |
-| dev-mcp environment dependencies PROJECT | dependency_status |
-| dev-mcp environment services PROJECT | service_status |
+| dev-mcp environment dependencies PROJECT | CLI-only |
+| dev-mcp environment services PROJECT | CLI-only |
 
 Examples:
 

@@ -2,7 +2,7 @@
 
 The intended user of Dev MCP is the agent. The CLI is the complete machine-readable interface; MCP is a convenience adapter for frequent development operations, not a requirement for using the core. Every MCP operation must have a CLI equivalent. The inverse is not required. Assess value by agent time, token consumption, exploratory calls and errors; the recommendations below are qualitative, not measured per-tool productivity gains.
 
-All 71 existing tools are reviewed below. 64 are recommended for retention and seven for CLI-only operation. This release does not remove existing tools: the seven candidates require a deliberate API change after review. No new MCP tools are introduced by client configuration.
+Historical audit of the original 71 tools follows. Its preliminary recommendations are superseded by the user's explicit 28-tool selection below. Removed MCP registrations remain available through their existing CLI commands. Five existing operations are renamed and list_checkpoints is new; run_tasks adds batch execution.
 
 | Area | Recommendation | Tools | Reason |
 | --- | --- | --- | --- |
@@ -39,3 +39,40 @@ All 71 existing tools are reviewed below. 64 are recommended for retention and s
 | agent_doctor | `dev-mcp agent doctor` |
 
 Review actual usage and benchmark representative agent workflows before further pruning or adding tools. Do not replace useful specialized tools with generic shell execution or expand the MCP inventory to mirror administrative CLI commands.
+
+## Approved v0.9 MCP surface (authoritative)
+
+Exactly 28 tools. No legacy aliases or administrative tools.
+
+| MCP tool | CLI equivalent (prefix `dev-mcp`) |
+| --- | --- |
+| `list_projects` | `projects list` |
+| `project_context` | `project context` |
+| `list_tasks` | `tasks list` |
+| `run_tasks` | `tasks run-many` |
+| `task_results` | `tasks results` |
+| `compact_context` | `context summary` |
+| `test_results` | `verification results` |
+| `search_code` | `search code` |
+| `search_symbols` | `search symbols` |
+| `find_references` | `search references` |
+| `list_modules` | `python modules` |
+| `list_imports` | `python imports` |
+| `list_api_endpoints` | `api endpoints` |
+| `find_endpoint_consumers` | `api consumers` |
+| `list_components` | `ui components` |
+| `find_component_usage` | `ui usage` |
+| `list_pages` | `ui pages` |
+| `database_schema` | `database schema` |
+| `database_status` | `database status` |
+| `recent_runs` | `forge runs` |
+| `failing_runs` | `forge failures` |
+| `list_issues` | `forge issues` |
+| `agent_instructions` | `agent instructions` |
+| `agent_docs` | `agent docs` |
+| `list_checkpoints` | `agent checkpoints` |
+| `search_packages` | `packages search` |
+| `package_deps` | `packages dependencies` |
+| `search_package_docs` | `packages documentation` |
+
+Every other operation is CLI-only. Use `dev-mcp --help` for discovery. `run_tasks` accepts 1–10 public Task names, executes in order and stops at first failure. Timeout is per task; optional args require one task. `list_checkpoints` returns project-scoped nonexpired metadata, not conversation transcripts or checkpoint bodies. Restore/save/clear remain CLI-only.

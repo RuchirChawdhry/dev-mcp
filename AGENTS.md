@@ -21,8 +21,10 @@ Dev MCP is standalone, agent-first developer infrastructure. The intended user i
 
 - Use recent_runs, failing_runs and list_issues for concise forge status. Use the native gh or tea CLI for other forge operations; do not add generic forge command wrappers. See docs/forge.md.
 
-- Use template_origin, template_answers, template_features and template_status for Copier-generated projects. Review plan_update before a deliberate native Copier update; never recopy over an existing project or automatically trust template code. Read docs/copier.md.
+- Use dev-mcp copier origin, answers, features and status for Copier-generated projects. Review dev-mcp copier plan-update before a deliberate native Copier update; never recopy over an existing project or automatically trust template code. Read docs/copier.md.
 
-- Use agent_context for concise onboarding; resolve applicable nested instructions with agent_instructions before edits. Save only explicit task checkpoint notes, not transcripts or secrets. Read docs/agent.md.
+- Use compact_context for concise onboarding; resolve applicable nested instructions with agent_instructions before edits. Save only explicit task checkpoint notes, not transcripts or secrets. Read docs/agent.md.
 
-- Before reinventing common functionality, use search_packages, package_dependencies and package_documentation. These inspect metadata only; do not confuse registry declarations with installed dependencies. See docs/packages.md.
+- Before reinventing common functionality, use search_packages, package_deps and search_package_docs. These inspect metadata only; do not confuse registry declarations with installed dependencies. See docs/packages.md.
+
+- MCP exposes exactly the approved 28 tools in docs/mcp-audit.md. Do not add aliases or expose CLI-only commands without explicit user approval. All existing functionality remains in the CLI.

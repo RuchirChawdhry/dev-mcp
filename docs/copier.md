@@ -6,16 +6,16 @@ Dev MCP v0.6 understands Copier templates and generated projects without running
 
 | CLI | MCP |
 | --- | --- |
-| dev-mcp copier origin PROJECT | template_origin |
-| dev-mcp copier answers PROJECT | template_answers |
-| dev-mcp copier features PROJECT | template_features |
-| dev-mcp copier status PROJECT | template_status |
-| dev-mcp copier compare PROJECT | template_compare |
-| dev-mcp copier dependencies PROJECT | template_dependencies |
-| dev-mcp copier docs PROJECT | template_docs |
-| dev-mcp copier doctor PROJECT | template_doctor |
-| dev-mcp copier plan-copy PROJECT DESTINATION | plan_generation |
-| dev-mcp copier plan-update PROJECT | plan_update |
+| dev-mcp copier origin PROJECT | CLI-only |
+| dev-mcp copier answers PROJECT | CLI-only |
+| dev-mcp copier features PROJECT | CLI-only |
+| dev-mcp copier status PROJECT | CLI-only |
+| dev-mcp copier compare PROJECT | CLI-only |
+| dev-mcp copier dependencies PROJECT | CLI-only |
+| dev-mcp copier docs PROJECT | CLI-only |
+| dev-mcp copier doctor PROJECT | CLI-only |
+| dev-mcp copier plan-copy PROJECT DESTINATION | CLI-only |
+| dev-mcp copier plan-update PROJECT | CLI-only |
 
 Every operation accepts --json and an explicit project ID, registered name or path. Operations that need template content accept --template PATH. The path points to an existing local checkout, not a URL. Alternatively, configure:
 
@@ -58,7 +58,7 @@ The local scanner is bounded to 10,000 entries, 1 MiB per document, 200 question
 
 ## Test and benchmark
 
-The test suite uses real Copier generation against a temporary local tagged template, then verifies the generated project, version ordering, literal customizations, secret masking, blocked updates, missing baselines and CLI/MCP parity. The installed Copier package is a development/test dependency, not a Dev MCP runtime requirement.
+The test suite uses real Copier generation against a temporary local tagged template, then verifies the generated project, version ordering, literal customizations, secret masking, blocked updates, missing baselines and CLI/service parity. The installed Copier package is a development/test dependency, not a Dev MCP runtime requirement.
 
 ```sh
 uv run --locked pytest tests/test_copier.py tests/test_copier_benchmarks.py

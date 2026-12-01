@@ -2,7 +2,8 @@
 
 ## 0.9.0 (unreleased)
 
-- Document the agent-first shared core and audit all 71 MCP tools; recommend seven CLI-only candidates without removing them.
+- Document the agent-first shared core and audit all 71 MCP tools; implement the approved 28-tool MCP interface while retaining all prior CLI operations.
+- Add ordered run_tasks batches and nonexpired project-scoped list_checkpoints; rename context_summary, list_endpoints, package_dependencies and package_documentation in MCP only.
 - Add CLI-only Codex and Claude Code user registration, repair, dry run, status, local verification and uninstall; merge safe environment forwarding without storing values.
 - Enforce protocol-independent core and CLI execution with blocked-import regression tests. Add tomlkit for round-trip Codex configuration edits.
 

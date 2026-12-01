@@ -1,6 +1,6 @@
 # Dev MCP
 
-Standalone local development intelligence for humans, scripts and AI agents. One installation, multiple projects. The Cyclopts CLI and FastMCP stdio server share typed Pydantic services. No project needs to vendor this code.
+Standalone local development intelligence for AI agents. One installation, multiple projects. The Cyclopts CLI and FastMCP stdio server share typed Pydantic services. No project needs to vendor this code.
 
 ## Install and inspect
 
@@ -84,4 +84,4 @@ For Linux user-session commands through Codex, see [MCP environment forwarding](
 
 ## Agent-first CLI installation
 
-Install the CLI once and run `dev-mcp install codex --json` or `dev-mcp install claude --json`. See [client installation](docs/client-installation.md) and the [71-tool audit](docs/mcp-audit.md). Client administration does not require a running MCP server and does not add MCP tools.
+Install the CLI once and run `dev-mcp install codex --json` or `dev-mcp install claude --json`. See [client installation](docs/client-installation.md) and the [approved 28-tool MCP inventory](docs/mcp-audit.md). Client administration does not require a running MCP server and does not add MCP tools. All remaining operations are CLI-only.

@@ -8,13 +8,14 @@ Dev MCP v0.7 provides project-aware context for humans and agents without readin
 | --- | --- |
 | dev-mcp agent instructions PROJECT | agent_instructions |
 | dev-mcp agent docs PROJECT | agent_docs |
-| dev-mcp agent tools PROJECT | agent_tools |
-| dev-mcp agent context PROJECT | agent_context |
-| dev-mcp agent snapshot PROJECT CLIENT SESSION | agent_snapshot |
-| dev-mcp agent restore PROJECT CLIENT SESSION | agent_restore |
-| dev-mcp agent clear PROJECT CLIENT SESSION | agent_clear_snapshot |
-| dev-mcp agent hook-config CLIENT | agent_hook_config |
-| dev-mcp agent doctor PROJECT | agent_doctor |
+| dev-mcp agent tools PROJECT | CLI-only |
+| dev-mcp agent context PROJECT | CLI-only |
+| dev-mcp agent snapshot PROJECT CLIENT SESSION | CLI-only |
+| dev-mcp agent checkpoints PROJECT | list_checkpoints |
+| dev-mcp agent restore PROJECT CLIENT SESSION | CLI-only |
+| dev-mcp agent clear PROJECT CLIENT SESSION | CLI-only |
+| dev-mcp agent hook-config CLIENT | CLI-only |
+| dev-mcp agent doctor PROJECT | CLI-only |
 
 The hook runner is CLI-only: dev-mcp agent hook codex or dev-mcp agent hook claude. It reads the documented SessionStart event from stdin and emits hook JSON. All other operations support structured --json output.
 
