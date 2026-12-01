@@ -19,6 +19,7 @@ dependencies = [
     "watchfiles>=1,<2",
     "packaging>=24,<27",
     "psutil>=6,<8",
+    "tomlkit>=0.13,<1",
 ]
 
 [project.scripts]
