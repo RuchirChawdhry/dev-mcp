@@ -26,7 +26,7 @@ from .models import (
 )
 from .registry import Registry
 from .taskfiles import inspect_task
-from .verification import discover_runners
+from .verification import discover_runners, focused_args
 
 
 class DevelopmentService:
@@ -156,6 +156,22 @@ class DevelopmentService:
     def discover_test_runners(self, project: str) -> TestRunnerInventory:
         """Detect candidate test runners without executing project code."""
         return discover_runners(self.resolve(project))
+
+    def run_checks(self, project: str, scope: str = "check", timeout: int = 300) -> ExecutionResult:
+        """Execute a mapped check or explicitly named public Task."""
+        resolved = self.resolve(project)
+        name = capabilities(resolved).operations.get(scope, scope)
+        return self.run_task(project, name, timeout)
+
+    def run_tests(self, project: str, files: list[str] | None = None, match: str | None = None,
+                  timeout: int = 600) -> ExecutionResult:
+        """Execute the project's mapped test task, with optional supported selectors."""
+        resolved = self.resolve(project)
+        inventory = discover_runners(resolved)
+        if not inventory.task:
+            raise ValueError("No test task configured")
+        args = focused_args(resolved, inventory, files, match)
+        return self.run_task(project, inventory.task, timeout, args)
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""

@@ -6,6 +6,7 @@ import tomllib
 from .config import load_project
 from .inspection import capabilities
 from .models import Project, TestRunner, TestRunnerInventory
+from .taskfiles import inspect_task
 
 
 def discover_runners(project: Project) -> TestRunnerInventory:
@@ -45,3 +46,29 @@ def discover_runners(project: Project) -> TestRunnerInventory:
     if not result.task:
         result.warnings.append("No test Task mapped; configure tasks.test")
     return result
+
+
+def focused_args(project: Project, inventory: TestRunnerInventory, files: list[str] | None,
+                 match: str | None) -> list[str]:
+    files = files or []
+    if not files and not match:
+        return []
+    if not inventory.task:
+        raise ValueError("No test task configured")
+    if not inspect_task(project, inventory.task).accepts_cli_args:
+        raise ValueError("Test task does not visibly forward CLI_ARGS; use a focused project Task")
+    if len(files) > 30:
+        raise ValueError("At most 30 test files")
+    safe_files = []
+    for file in files:
+        path = (project.root / file).resolve()
+        if not path.is_relative_to(project.root) or not path.is_file() or file.startswith("-"):
+            raise ValueError("Test files must be existing workspace-relative files")
+        safe_files.append(path.relative_to(project.root).as_posix())
+    runner = next((item.name for item in inventory.runners if item.selected), None)
+    flags = {"pytest": "-k", "playwright": "--grep", "vitest": "-t", "jest": "-t"}
+    if runner not in flags:
+        raise ValueError("Focused arguments require an unambiguous pytest, Playwright, Vitest or Jest runner")
+    if match:
+        safe_files.extend([flags[runner], match])
+    return safe_files
