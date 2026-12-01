@@ -9,6 +9,7 @@ import tempfile
 import time
 import uuid
 
+from .execution_store import ExecutionStore
 from .models import ExecutionResult, Project
 from .taskfiles import inspect_task, list_tasks
 
@@ -69,7 +70,7 @@ def runner_environment() -> dict[str, str]:
     return env
 
 
-def execute(project: Project, name: str, timeout: int = 300, args: list[str] | None = None) -> ExecutionResult:
+def execute(project: Project, name: str, timeout: int = 300, args: list[str] | None = None, store: ExecutionStore | None = None) -> ExecutionResult:
     if not 1 <= timeout <= 1800:
         raise ValueError("timeout must be 1–1800 seconds")
     task, taskfile = validate_task(project, name)
@@ -84,6 +85,8 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
     command = [runner, "--taskfile", taskfile, task]
     if args:
         command.extend(["--", *args])
+    if store is not None:
+        store.save(result)
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
             process = subprocess.Popen(command, cwd=project.root, env=runner_environment(),
@@ -110,6 +113,8 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
     result.duration_seconds = round(result.finished_at - result.started_at, 3)
     result.stdout = redact(result.stdout)
     result.stderr = redact(result.stderr)
+    if store is not None:
+        store.save(result)
     return result
 
 

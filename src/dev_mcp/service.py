@@ -5,6 +5,7 @@ from pathlib import Path
 from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
 from .discovery import discover, find_root, inspect_project
 from .execution import execute
+from .execution_store import ExecutionStore
 from .inspection import capabilities, executable_path, git_status, list_tasks, structure
 from .models import (
     Capabilities,
@@ -30,6 +31,7 @@ class DevelopmentService:
         self.configuration = configuration or config_path()
         self.config = load_global(self.configuration)
         self.registry = Registry(registry or registry_path(self.config, self.configuration))
+        self.executions = ExecutionStore(self.registry)
 
     def discover_projects(
         self, path: str | None = None, max_depth: int | None = None, register: bool = False
@@ -132,7 +134,11 @@ class DevelopmentService:
         trusted = load_global(self.configuration).trusted_projects
         if resolved.root not in [resolve_config_path(path, self.configuration) for path in trusted]:
             raise ValueError("Project is not trusted for execution; configure trusted_projects globally")
-        return execute(resolved, task, timeout, args)
+        return execute(resolved, task, timeout, args, self.executions)
+
+    def running_tasks(self, project: str, limit: int = 20) -> list[ExecutionResult]:
+        """List active invocations for the selected project."""
+        return self.executions.list(self.resolve(project).id, limit, running_only=True)
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""
