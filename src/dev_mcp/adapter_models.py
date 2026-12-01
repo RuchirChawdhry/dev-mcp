@@ -78,3 +78,20 @@ class EndpointDetail(AdapterResult):
     endpoint: Endpoint
     operation: dict | None = None
     schemas: dict = Field(default_factory=dict)
+
+
+class ContractOperation(Model):
+    method: str
+    path: str
+    operation_id: str | None = None
+
+
+class OpenAPIResult(AdapterResult):
+    source: str | None = None
+    version: str | None = None
+    operations: list[ContractOperation] = Field(default_factory=list)
+    missing_from_contract: list[str] = Field(default_factory=list)
+    missing_from_static: list[str] = Field(default_factory=list)
+    generated_types: str | None = None
+    missing_generated_paths: list[str] = Field(default_factory=list)
+    comparison: Literal["saved-artifact", "unavailable"] = "unavailable"
