@@ -5,6 +5,7 @@ import re
 from .package_common import hit, obj, run, unsupported
 
 
+# Keep conan package behavior consistent across callers.
 def conan_package(result):
     result.source = "conan search (configured remotes)"
     if result.operation != "search":

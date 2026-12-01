@@ -52,7 +52,30 @@ def intent(node, path):
         return "Route " + phrase + " through the shared core."
     if name.startswith(("is_", "has_", "can_", "valid_", "supports_")):
         return "Check " + phrase.split(" ", 1)[-1] + " before using the result."
-    if name.startswith(("parse_", "read_", "load_", "discover_", "scan_", "find_", "list_", "inspect_", "extract_", "resolve_", "validate_", "build_", "write_", "save_", "update_", "delete_", "format_", "normalize_", "search_", "collect_")):
+    if name.startswith(
+        (
+            "parse_",
+            "read_",
+            "load_",
+            "discover_",
+            "scan_",
+            "find_",
+            "list_",
+            "inspect_",
+            "extract_",
+            "resolve_",
+            "validate_",
+            "build_",
+            "write_",
+            "save_",
+            "update_",
+            "delete_",
+            "format_",
+            "normalize_",
+            "search_",
+            "collect_",
+        )
+    ):
         return phrase[0].upper() + phrase[1:] + " in a single reusable operation."
     return "Keep " + phrase + " behavior consistent across callers."
 
@@ -67,7 +90,7 @@ def check(path, annotate):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         start, prior = preceding(lines, node)
-        indent = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
+        indent = lines[start][: len(lines[start]) - len(lines[start].lstrip())]
         if prior >= 0 and lines[prior].startswith(indent + "#") and lines[prior].strip("# \t\r\n"):
             continue
         additions.append((start, indent, node))
@@ -76,7 +99,9 @@ def check(path, annotate):
             lines.insert(start, indent + "# " + intent(node, path) + "\n")
         path.write_text("".join(lines), encoding="utf-8")
         return []
-    return [f"{path}:{node.lineno}: missing intent comment for {node.name}" for _, _, node in additions]
+    return [
+        f"{path}:{node.lineno}: missing intent comment for {node.name}" for _, _, node in additions
+    ]
 
 
 # Enforce the comment contract without deleting or changing function behavior.
@@ -84,7 +109,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--annotate-legacy", action="store_true")
     args = parser.parse_args()
-    paths = sorted(Path("src").rglob("*.py")) + sorted(Path("tests").rglob("*.py")) + [Path(__file__)]
+    paths = (
+        sorted(Path("src").rglob("*.py")) + sorted(Path("tests").rglob("*.py")) + [Path(__file__)]
+    )
     errors = [error for path in paths for error in check(path, args.annotate_legacy)]
     for error in errors:
         print(error)

@@ -6,6 +6,7 @@ import sys
 import pytest
 
 
+# Keep git behavior consistent across callers.
 def git(root, *args):
     result = subprocess.run(
         ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
@@ -13,6 +14,7 @@ def git(root, *args):
     return result.stdout.strip()
 
 
+# Keep commit behavior consistent across callers.
 def commit(root, message):
     git(root, "add", ".")
     git(
@@ -27,6 +29,7 @@ def commit(root, message):
     )
 
 
+# Keep copier fixture behavior consistent across callers.
 @pytest.fixture
 def copier_fixture(tmp_path):
     template = tmp_path / "template-source"
@@ -101,6 +104,7 @@ def copier_fixture(tmp_path):
     return template.resolve(), project.resolve()
 
 
+# Guard real generated project inspection against regressions.
 def test_real_generated_project_inspection(service, copier_fixture):
     template, project = map(str, copier_fixture)
     origin = service.template_origin(project, template)
@@ -138,6 +142,7 @@ def test_real_generated_project_inspection(service, copier_fixture):
     assert "dev-mcp copier answers" in service.context_summary(project).summary
 
 
+# Guard customization and read only plans against regressions.
 def test_customization_and_read_only_plans(service, copier_fixture, tmp_path):
     template, project = copier_fixture
     old = git(project, "rev-parse", "HEAD")
@@ -165,6 +170,7 @@ def test_customization_and_read_only_plans(service, copier_fixture, tmp_path):
     assert not service.plan_generation(str(template), str(project)).ready_for_review
 
 
+# Guard copier cli service parity against regressions.
 def test_copier_cli_service_parity(service, copier_fixture):
     template, project = map(str, copier_fixture)
     process = subprocess.run(
@@ -191,6 +197,7 @@ def test_copier_cli_service_parity(service, copier_fixture):
     )
 
 
+# Guard unavailable and secret answers against regressions.
 def test_unavailable_and_secret_answers(service, make_project, tmp_path):
     project = make_project("unknown-template")
     (project / ".copier-answers.yml").write_text(
@@ -212,6 +219,7 @@ def test_unavailable_and_secret_answers(service, make_project, tmp_path):
         service.template_origin(str(project))
 
 
+# Guard local versions and unavailable baseline against regressions.
 def test_local_versions_and_unavailable_baseline(service, copier_fixture):
     template, project = map(str, copier_fixture)
     result = service.template_status(project, template)
@@ -233,6 +241,7 @@ def test_local_versions_and_unavailable_baseline(service, copier_fixture):
         service.template_compare(project, template)
 
 
+# Guard mismatched template blocks update against regressions.
 def test_mismatched_template_blocks_update(service, copier_fixture, tmp_path):
     template, project = copier_fixture
     other = tmp_path / "different-template"

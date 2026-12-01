@@ -1,6 +1,7 @@
 import pytest
 
 
+# Keep indexed fixture behavior consistent across callers.
 @pytest.fixture
 def indexed_fixture(service, make_project):
     root = make_project("index-benchmark")
@@ -14,6 +15,7 @@ def indexed_fixture(service, make_project):
     return str(root)
 
 
+# Guard full index baseline against regressions.
 def test_full_index_baseline(benchmark, service, indexed_fixture):
     result = benchmark.pedantic(
         service.index_refresh, args=(indexed_fixture, True), rounds=3, iterations=1
@@ -21,6 +23,7 @@ def test_full_index_baseline(benchmark, service, indexed_fixture):
     assert result.stats.files >= 100
 
 
+# Guard incremental index baseline against regressions.
 def test_incremental_index_baseline(benchmark, service, indexed_fixture):
     service.index_refresh(indexed_fixture)
     result = benchmark.pedantic(
@@ -30,6 +33,7 @@ def test_incremental_index_baseline(benchmark, service, indexed_fixture):
     assert result.unchanged >= 100
 
 
+# Guard bm25 retrieval baseline against regressions.
 def test_bm25_retrieval_baseline(benchmark, service, indexed_fixture):
     service.index_refresh(indexed_fixture)
     result = benchmark.pedantic(

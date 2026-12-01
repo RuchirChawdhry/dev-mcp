@@ -22,7 +22,9 @@ class ProjectAnalysis(Model):
 # Restrict potentially executable project configuration to explicitly trusted projects.
 def trusted(service, project):
     config = load_global(service.configuration)
-    return project.root in [resolve_config_path(path, service.configuration) for path in config.trusted_projects]
+    return project.root in [
+        resolve_config_path(path, service.configuration) for path in config.trusted_projects
+    ]
 
 
 # Schedule graph analysis only for opted-in trusted repositories with changed content.
@@ -35,7 +37,9 @@ def enqueue(service, projects):
             if not (project.root / "package.json").is_file():
                 continue
             digest = hashlib.sha256()
-            for row in db.execute("SELECT path,digest FROM files WHERE project_id=? ORDER BY path", (project.id,)):
+            for row in db.execute(
+                "SELECT path,digest FROM files WHERE project_id=? ORDER BY path", (project.id,)
+            ):
                 digest.update(json.dumps(list(row)).encode())
             db.execute(
                 "INSERT INTO project_analysis(project_id,digest,state,updated_at) VALUES(?,?,'queued',?) "
@@ -66,8 +70,15 @@ def analyze(service, project, js_worker):
         raise ValueError("Knip requires an explicitly trusted project")
     command = knip_command(js_worker) + ["--reporter", "json", "--no-exit-code"]
     with tempfile.TemporaryFile() as output:
-        process = subprocess.run(command, cwd=project.root, stdin=subprocess.DEVNULL,
-                                 stdout=output, stderr=subprocess.DEVNULL, timeout=120, check=False)
+        process = subprocess.run(
+            command,
+            cwd=project.root,
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.DEVNULL,
+            timeout=120,
+            check=False,
+        )
         if process.returncode:
             raise ValueError(f"Knip exited {process.returncode}")
         output.seek(0)
@@ -92,7 +103,10 @@ def drain(service, js_worker, once=False):
             ).fetchone()
             if row:
                 lease = time.time()
-                db.execute("UPDATE project_analysis SET state='running',updated_at=? WHERE project_id=?", (lease,row[0]))
+                db.execute(
+                    "UPDATE project_analysis SET state='running',updated_at=? WHERE project_id=?",
+                    (lease, row[0]),
+                )
         if not row:
             if once:
                 return
@@ -107,15 +121,23 @@ def drain(service, js_worker, once=False):
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
             state, detail = "failed", type(exc).__name__
         with service.index.connect(write=True) as db:
-            db.execute("UPDATE project_analysis SET state=?,updated_at=?,payload=?,detail=? "
-                       "WHERE project_id=? AND digest=? AND state='running' AND updated_at=?",
-                       (state,time.time(),json.dumps(payload),detail,row[0],row[1],lease))
+            db.execute(
+                "UPDATE project_analysis SET state=?,updated_at=?,payload=?,detail=? "
+                "WHERE project_id=? AND digest=? AND state='running' AND updated_at=?",
+                (state, time.time(), json.dumps(payload), detail, row[0], row[1], lease),
+            )
 
 
 # Expose saved graph analysis without rerunning or importing project code.
 def report(service, selector):
     project = service.resolve(selector)
     with service.index.connect() as db:
-        row = db.execute("SELECT state,detail,payload FROM project_analysis WHERE project_id=?", (project.id,)).fetchone()
-    return ProjectAnalysis(project_id=project.id,state=row[0] if row else "missing",
-                           detail=row[1] if row else "",payload=json.loads(row[2]) if row else {})
+        row = db.execute(
+            "SELECT state,detail,payload FROM project_analysis WHERE project_id=?", (project.id,)
+        ).fetchone()
+    return ProjectAnalysis(
+        project_id=project.id,
+        state=row[0] if row else "missing",
+        detail=row[1] if row else "",
+        payload=json.loads(row[2]) if row else {},
+    )

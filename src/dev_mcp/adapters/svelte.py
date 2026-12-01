@@ -26,6 +26,7 @@ RUNE_PROP = re.compile(
 
 
 class SvelteAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None:
         if "svelte" not in project.stacks:
             return None
@@ -36,6 +37,7 @@ class SvelteAdapter:
         )
 
 
+# Keep category behavior consistent across callers.
 def category(path: str) -> str:
     parts = PurePosixPath(path).parts
     if "pages" in parts or "routes" in parts:
@@ -45,6 +47,7 @@ def category(path: str) -> str:
     return "application"
 
 
+# Keep props behavior consistent across callers.
 def props(source: str) -> list[ComponentProp]:
     result = []
     for script in SCRIPTS.finditer(source):
@@ -69,6 +72,7 @@ def props(source: str) -> list[ComponentProp]:
     return result[:100]
 
 
+# List components in a single reusable operation.
 def list_components(
     project: Project, search: str = "", category_filter: str = "all", limit: int = 100
 ) -> ComponentInventory:
@@ -97,6 +101,7 @@ def list_components(
 IMPORTS = re.compile(r"\bimport\s+([\w$*{},\s]+?)\s+from\s+['\x22]([^'\x22\n]+)['\x22]")
 
 
+# Keep component usage behavior consistent across callers.
 def component_usage(project: Project, component: str, limit: int = 50) -> UsageInventory:
     if not 1 <= limit <= MAX_ITEMS:
         raise ValueError("limit must be 1–200")
@@ -149,6 +154,7 @@ def component_usage(project: Project, component: str, limit: int = 50) -> UsageI
     return result
 
 
+# List pages in a single reusable operation.
 def list_pages(project: Project, limit: int = 100) -> PageInventory:
     if not 1 <= limit <= MAX_ITEMS:
         raise ValueError("limit must be 1–200")

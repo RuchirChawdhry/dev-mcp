@@ -14,9 +14,11 @@ MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 
 
 class TechnologyAdapter(Protocol):
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None: ...
 
 
+# Keep local path behavior consistent across callers.
 def local_path(project: Project, value: str) -> Path:
     path = (project.root / value).resolve()
     if not path.is_relative_to(project.root):
@@ -24,6 +26,7 @@ def local_path(project: Project, value: str) -> Path:
     return path
 
 
+# Read document in a single reusable operation.
 def read_document(project: Project, value: str, max_bytes: int = MAX_DOCUMENT_BYTES) -> str:
     path = local_path(project, value)
     if not path.is_file():
@@ -35,6 +38,7 @@ def read_document(project: Project, value: str, max_bytes: int = MAX_DOCUMENT_BY
     return data.decode("utf-8-sig")
 
 
+# Keep json document behavior consistent across callers.
 def json_document(project: Project, value: str) -> dict:
     data = json.loads(read_document(project, value))
     if not isinstance(data, dict):
@@ -42,6 +46,7 @@ def json_document(project: Project, value: str) -> dict:
     return data
 
 
+# Keep sources behavior consistent across callers.
 def sources(project: Project, languages: set[str]):
     candidates, complete, skipped, warnings = scan(project)
     texts = {}
@@ -57,6 +62,7 @@ def sources(project: Project, languages: set[str]):
     return texts, warnings, not complete
 
 
+# Keep python trees behavior consistent across callers.
 def python_trees(project: Project):
     texts, warnings, truncated = sources(project, {"python"})
     trees = {}
@@ -69,6 +75,7 @@ def python_trees(project: Project):
     return trees, warnings, truncated
 
 
+# Keep literal behavior consistent across callers.
 def literal(node):
     try:
         return ast.literal_eval(node)
@@ -76,6 +83,7 @@ def literal(node):
         return None
 
 
+# Keep call name behavior consistent across callers.
 def call_name(node):
     if isinstance(node, ast.Name):
         return node.id
@@ -84,6 +92,7 @@ def call_name(node):
     return None
 
 
+# Keep inventory behavior consistent across callers.
 def inventory(project: Project, adapters: list[TechnologyAdapter]) -> AdapterInventory:
     result = AdapterInventory(project_id=project.id)
     for adapter in adapters:

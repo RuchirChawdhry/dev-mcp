@@ -7,6 +7,7 @@ from .package_common import dep, hit, link, partial, run
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
+# Keep winget package behavior consistent across callers.
 def winget_package(result):
     result.source = "winget (configured sources)"
     if result.operation == "search":

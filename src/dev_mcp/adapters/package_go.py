@@ -6,6 +6,7 @@ from pathlib import Path
 from .package_common import dep, hit, link, obj, partial, run, unsupported
 
 
+# Keep go package behavior consistent across callers.
 def go_package(result):
     result.source = "go list -m (configured module proxy)"
     if (

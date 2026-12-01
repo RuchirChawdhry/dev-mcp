@@ -14,10 +14,12 @@ MAX_REPORT_BYTES = 10 * 1024 * 1024
 MAX_FAILURES = 50
 
 
+# Keep clean behavior consistent across callers.
 def clean(value, limit: int = 2000) -> str:
     return redact(str(value or ""))[:limit]
 
 
+# Keep safe line behavior consistent across callers.
 def safe_line(value) -> int | None:
     try:
         line = int(value)
@@ -26,12 +28,14 @@ def safe_line(value) -> int | None:
         return None
 
 
+# Read report in a single reusable operation.
 def read_report(path: Path) -> bytes:
     if path.stat().st_size > MAX_REPORT_BYTES:
         raise ValueError("Report exceeds size limit")
     return path.read_bytes()
 
 
+# Parse ctrf in a single reusable operation.
 def parse_ctrf(path: Path, relative: str) -> TestReport:
     data = json.loads(read_report(path))
     tests = data["results"]["tests"]
@@ -64,6 +68,7 @@ def parse_ctrf(path: Path, relative: str) -> TestReport:
     )
 
 
+# Parse junit in a single reusable operation.
 def parse_junit(path: Path, relative: str) -> TestReport:
     raw = read_report(path)
     # Do not expand DTDs or entities. Only conventional UTF-8/ASCII reports are supported.
@@ -122,6 +127,7 @@ DEFAULT_REPORTS = (
 )
 
 
+# Guard results against regressions.
 def test_results(project: Project) -> TestResults:
     config = load_project(project.root)
     result = TestResults(project_id=project.id)
@@ -207,6 +213,7 @@ SKIP_REPORT_SCAN = SKIP | {
 MAX_SCAN_ENTRIES = 10000
 
 
+# Keep mark freshness behavior consistent across callers.
 def mark_freshness(project: Project, results: TestResults) -> None:
     if not results.reports:
         return
@@ -215,6 +222,7 @@ def mark_freshness(project: Project, results: TestResults) -> None:
     entries = 0
     incomplete = False
 
+    # Scan error in a single reusable operation.
     def scan_error(exc):
         nonlocal incomplete
         incomplete = True

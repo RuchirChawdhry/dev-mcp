@@ -11,6 +11,7 @@ from .taskfiles import list_tasks
 OPERATIONS = ("setup", "doctor", "build", "test", "check", "lint", "format", "dev", "screenshots")
 
 
+# Keep capabilities behavior consistent across callers.
 def capabilities(project: Project) -> Capabilities:
     inventory = list_tasks(project)
     config = load_project(project.root)
@@ -80,6 +81,7 @@ def capabilities(project: Project) -> Capabilities:
     )
 
 
+# Keep structure behavior consistent across callers.
 def structure(project: Project, max_depth: int = 2, limit: int = 100) -> Structure:
     if not 0 <= max_depth <= 8 or not 1 <= limit <= 1000:
         raise ValueError("max_depth must be 0–8 and limit must be 1–1000")
@@ -104,6 +106,7 @@ def structure(project: Project, max_depth: int = 2, limit: int = 100) -> Structu
     return Structure(project_id=project.id, paths=paths, truncated=False)
 
 
+# Keep git status behavior consistent across callers.
 def git_status(project: Project) -> GitStatus:
     if project.git is None or not shutil.which("git"):
         return GitStatus(
@@ -154,6 +157,7 @@ def git_status(project: Project) -> GitStatus:
     )
 
 
+# Keep executable path behavior consistent across callers.
 def executable_path(name: str) -> Path | None:
     path = shutil.which(name)
     return Path(path) if path else None

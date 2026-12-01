@@ -9,10 +9,12 @@ from mcp.client.stdio import stdio_client
 from dev_mcp.server import create_server
 
 
+# Guard mcp shared services against regressions.
 def test_mcp_shared_services(service, make_project):
     root = make_project("mcp")
     expected = service.project_context(str(root))
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         async with Client(create_server(service)) as client:
             tools = await client.list_tools()
@@ -53,10 +55,12 @@ def test_mcp_shared_services(service, make_project):
     asyncio.run(verify())
 
 
+# Guard standalone stdio transport against regressions.
 def test_standalone_stdio_transport(service, make_project):
     root = make_project("stdio")
     registered = service.register_project(str(root))
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         params = StdioServerParameters(
             command=sys.executable,

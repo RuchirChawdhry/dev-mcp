@@ -7,9 +7,11 @@ from .registry import Registry
 
 
 class ExecutionStore:
+    # Keep reusable state local to this instance.
     def __init__(self, registry: Registry):
         self.registry = registry
 
+    # Keep table behavior consistent across callers.
     def _table(self, db):
         db.execute(
             "CREATE TABLE IF NOT EXISTS executions (id TEXT PRIMARY KEY, "
@@ -20,6 +22,7 @@ class ExecutionStore:
             "CREATE INDEX IF NOT EXISTS executions_project ON executions(project_id, started_at)"
         )
 
+    # Keep save behavior consistent across callers.
     def save(self, result: ExecutionResult) -> None:
         with self.registry.connect() as db:
             self._table(db)
@@ -35,6 +38,7 @@ class ExecutionStore:
                 ),
             )
 
+    # Keep list behavior consistent across callers.
     def list(
         self, project_id: str, limit: int = 20, running_only: bool = False
     ) -> list[ExecutionResult]:
@@ -62,6 +66,7 @@ class ExecutionStore:
                 result.append(item)
         return result
 
+    # Keep cancel behavior consistent across callers.
     def cancel(self, project_id: str, execution_id: str) -> bool:
         with self.registry.connect() as db:
             self._table(db)
@@ -73,6 +78,7 @@ class ExecutionStore:
                 == 1
             )
 
+    # Keep cancelled behavior consistent across callers.
     def cancelled(self, execution_id: str) -> bool:
         with self.registry.connect() as db:
             self._table(db)

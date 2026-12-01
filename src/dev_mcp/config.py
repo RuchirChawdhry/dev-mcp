@@ -10,6 +10,7 @@ from .models import ConfigResult, GlobalConfig, ProjectConfig
 PROJECT_CONFIG = ".dev-mcp.yml"
 
 
+# Keep config path behavior consistent across callers.
 def config_path() -> Path:
     override = os.environ.get("DEV_MCP_CONFIG")
     return (
@@ -19,6 +20,7 @@ def config_path() -> Path:
     )
 
 
+# Read yaml in a single reusable operation.
 def read_yaml(path: Path):
     yaml = YAML(typ="safe")
     yaml.allow_duplicate_keys = False
@@ -27,16 +29,19 @@ def read_yaml(path: Path):
     return {} if data is None else data
 
 
+# Load global in a single reusable operation.
 def load_global(path: Path | None = None) -> GlobalConfig:
     path = path or config_path()
     return GlobalConfig.model_validate(read_yaml(path)) if path.is_file() else GlobalConfig()
 
 
+# Resolve config path in a single reusable operation.
 def resolve_config_path(value: Path, path: Path) -> Path:
     value = value.expanduser()
     return (path.parent / value).resolve()
 
 
+# Keep registry path behavior consistent across callers.
 def registry_path(config: GlobalConfig, path: Path) -> Path:
     override = os.environ.get("DEV_MCP_REGISTRY")
     if override:
@@ -46,11 +51,13 @@ def registry_path(config: GlobalConfig, path: Path) -> Path:
     return user_data_path("dev-mcp") / "registry.sqlite3"
 
 
+# Load project in a single reusable operation.
 def load_project(root: Path) -> ProjectConfig:
     path = root / PROJECT_CONFIG
     return ProjectConfig.model_validate(read_yaml(path)) if path.is_file() else ProjectConfig()
 
 
+# Round-trip a global configuration, preserving existing comments.
 def add_workspace(workspace: Path, path: Path | None = None) -> ConfigResult:
     """Round-trip a global configuration, preserving existing comments."""
     path = path or config_path()

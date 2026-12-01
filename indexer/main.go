@@ -7,8 +7,8 @@ import (
 	"flag"
 	"io"
 	"log"
-	"os"
 	_ "modernc.org/sqlite"
+	"os"
 )
 
 // Process a bounded batch supplied by the service supervisor.

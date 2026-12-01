@@ -10,6 +10,7 @@ from .agent_models import AgentClient, AgentDiagnostic, AgentDiagnostics, HookCo
 MAX_INPUT = 64 * 1024
 
 
+# Keep hook configuration behavior consistent across callers.
 def hook_configuration(client: AgentClient) -> HookConfiguration:
     if client not in {"codex", "claude"}:
         raise ValueError("Unsupported client")
@@ -41,6 +42,7 @@ def hook_configuration(client: AgentClient) -> HookConfiguration:
     )
 
 
+# Keep hook output behavior consistent across callers.
 def hook_output(client: AgentClient, payload: dict, service) -> dict:
     if (
         not isinstance(payload, dict)
@@ -69,6 +71,7 @@ def hook_output(client: AgentClient, payload: dict, service) -> dict:
     }
 
 
+# Keep run hook behavior consistent across callers.
 def run_hook(client: AgentClient, service) -> None:
     # Ignore transcript_path and all conversation data. Fail open without exposing paths or secrets.
     try:
@@ -82,9 +85,11 @@ def run_hook(client: AgentClient, service) -> None:
     print(json.dumps(output, ensure_ascii=True))
 
 
+# Keep integration diagnostics behavior consistent across callers.
 def integration_diagnostics(project) -> AgentDiagnostics:
     result = AgentDiagnostics(project_id=project.id)
 
+    # Append a bounded result using the shared representation.
     def add(name, status, detail):
         result.checks.append(AgentDiagnostic(name=name, status=status, detail=detail))
 

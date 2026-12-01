@@ -9,6 +9,7 @@ from urllib.parse import quote
 from .models import Diagnostic
 
 
+# Keep owned runtime behavior consistent across callers.
 def owned_runtime(path: Path, uid: int) -> bool:
     try:
         info = path.lstat()
@@ -23,6 +24,7 @@ def owned_runtime(path: Path, uid: int) -> bool:
         return False
 
 
+# Keep owned socket behavior consistent across callers.
 def owned_socket(path: Path, uid: int) -> bool:
     try:
         info = path.lstat()
@@ -31,10 +33,12 @@ def owned_socket(path: Path, uid: int) -> bool:
         return False
 
 
+# Keep default runtime behavior consistent across callers.
 def default_runtime(uid: int) -> Path:
     return Path("/run/user") / str(uid)
 
 
+# Copy inherited values and fill only missing standard Linux user-bus variables.
 def session_environment(env: dict[str, str]) -> dict[str, str]:
     """Copy inherited values and fill only missing standard Linux user-bus variables."""
     result = dict(env)
@@ -56,6 +60,7 @@ def session_environment(env: dict[str, str]) -> dict[str, str]:
     return result
 
 
+# Keep session diagnostics behavior consistent across callers.
 def session_diagnostics() -> list[Diagnostic]:
     if sys.platform != "linux":
         return []

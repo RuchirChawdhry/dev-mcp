@@ -11,6 +11,7 @@ import pytest
 from dev_mcp.service import DevelopmentService
 
 
+# Guard index incremental updates deletes and force against regressions.
 def test_index_incremental_updates_deletes_and_force(service, make_project):
     root = make_project("incremental")
     source = root / "download.py"
@@ -52,6 +53,7 @@ def test_index_incremental_updates_deletes_and_force(service, make_project):
     assert not service.search_code(str(root), "same_size_tok", refresh_index=False).hits
 
 
+# Guard ranked retrieval and scope against regressions.
 def test_ranked_retrieval_and_scope(service, make_project):
     first = make_project("first-index")
     second = make_project("second-index")
@@ -81,6 +83,7 @@ def test_ranked_retrieval_and_scope(service, make_project):
         peer.search_code(a.id, "transfer", limit=0)
 
 
+# Guard symbols references and related tests against regressions.
 def test_symbols_references_and_related_tests(service, make_project):
     root = make_project("symbols")
     (root / "engine.py").write_text(
@@ -130,6 +133,7 @@ def test_symbols_references_and_related_tests(service, make_project):
     assert service.find_references(str(root), "download_file", limit=1).truncated
 
 
+# Guard git ignored excluded and symlink sources against regressions.
 @pytest.mark.skipif(not shutil.which("git"), reason="Git unavailable")
 def test_git_ignored_excluded_and_symlink_sources(service, make_project, tmp_path):
     root = make_project("git-index")
@@ -154,9 +158,11 @@ def test_git_ignored_excluded_and_symlink_sources(service, make_project, tmp_pat
     assert not service.search_code(str(root), "includedtoken").hits
 
 
+# Guard foreground watcher against regressions.
 def test_foreground_watcher(service, make_project):
     root = make_project("watch-index")
 
+    # Keep change behavior consistent across callers.
     def change():
         time.sleep(0.5)
         (root / "watched.py").write_text("def watched_event(): pass\n", encoding="utf-8")
@@ -171,6 +177,7 @@ def test_foreground_watcher(service, make_project):
     assert service.search_symbols(str(root), "watched_event", refresh_index=False).hits
 
 
+# Guard cli and mcp search against regressions.
 def test_cli_and_mcp_search(service, make_project):
     import asyncio
 
@@ -190,6 +197,7 @@ def test_cli_and_mcp_search(service, make_project):
     expected = json.loads(cli.stdout)
     assert expected["hits"][0]["name"] == "api_marker"
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         async with Client(create_server(service)) as client:
             result = await client.call_tool(
@@ -201,9 +209,11 @@ def test_cli_and_mcp_search(service, make_project):
     asyncio.run(verify())
 
 
+# Guard watcher notification path against regressions.
 def test_watcher_notification_path(service, make_project, monkeypatch):
     root = make_project("watch-notification")
 
+    # Keep notify behavior consistent across callers.
     def notify(*args, **kwargs):
         path = root / "notified.py"
         path.write_text("def notified(): pass\n", encoding="utf-8")

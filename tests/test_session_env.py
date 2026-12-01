@@ -21,6 +21,7 @@ from dev_mcp.execution import runner_environment
 pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="Linux user runtime semantics")
 
 
+# Keep runtime behavior consistent across callers.
 @pytest.fixture
 def runtime(tmp_path, monkeypatch):
     directory = tmp_path / "runtime"
@@ -29,6 +30,7 @@ def runtime(tmp_path, monkeypatch):
     return directory
 
 
+# Guard missing variables recovered without mutating parent against regressions.
 def test_missing_variables_recovered_without_mutating_parent(runtime):
     with socket.socket(socket.AF_UNIX) as bus:
         bus.bind(str(runtime / "bus"))
@@ -39,6 +41,7 @@ def test_missing_variables_recovered_without_mutating_parent(runtime):
         assert supplied == {"PATH": "/usr/bin"}
 
 
+# Guard preserve forwarded variables against regressions.
 def test_preserve_forwarded_variables(runtime):
     supplied = {
         "XDG_RUNTIME_DIR": "/custom/runtime",
@@ -47,6 +50,7 @@ def test_preserve_forwarded_variables(runtime):
     assert session_env.session_environment(supplied) == supplied
 
 
+# Guard reject unsafe paths against regressions.
 def test_reject_unsafe_paths(runtime, tmp_path, monkeypatch):
     runtime.chmod(0o755)
     assert session_env.session_environment({}) == {}
@@ -66,6 +70,7 @@ def test_reject_unsafe_paths(runtime, tmp_path, monkeypatch):
     assert session_env.session_environment({}) == {}
 
 
+# Guard runner environment retains explicit values against regressions.
 def test_runner_environment_retains_explicit_values(runtime, monkeypatch):
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:abstract=custom")
     monkeypatch.setenv("VIRTUAL_ENV", "/unrelated")
@@ -76,6 +81,7 @@ def test_runner_environment_retains_explicit_values(runtime, monkeypatch):
     assert "VIRTUAL_ENV" not in env
 
 
+# Keep isolated bus behavior consistent across callers.
 @contextmanager
 def isolated_bus(directory):
     with subprocess.Popen(
@@ -108,6 +114,7 @@ def isolated_bus(directory):
                 daemon.wait()
 
 
+# Guard real stdio session bus recovery against regressions.
 @pytest.mark.parametrize("transport", ["sdk", "fastmcp"])
 @pytest.mark.skipif(
     not all(shutil.which(name) for name in ("task", "dbus-daemon", "busctl")),
@@ -133,6 +140,7 @@ def test_real_stdio_session_bus_recovery(tmp_path, monkeypatch, transport):
         "PATH": os.environ["PATH"],
     }
 
+    # Keep call behavior consistent across callers.
     async def call():
         args = ["-m", "dev_mcp", "serve"]
         inputs = {"project": str(root), "tasks": ["probe"], "timeout": 15}

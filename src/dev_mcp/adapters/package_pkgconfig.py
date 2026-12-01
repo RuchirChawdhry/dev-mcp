@@ -5,6 +5,7 @@ import re
 from .package_common import dep, hit, link, partial, run
 
 
+# Keep pkgconfig package behavior consistent across callers.
 def pkgconfig_package(result):
     result.source = "pkg-config (installed .pc files)"
     if result.operation == "search":

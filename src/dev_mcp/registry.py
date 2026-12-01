@@ -7,10 +7,12 @@ from .models import Project, RegistryResult
 
 
 class Registry:
+    # Keep reusable state local to this instance.
     def __init__(self, path: Path):
         self.path = path
         self._initialize_lock = Lock()
 
+    # Coordinate database access across processes.
     @contextmanager
     def connect(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -29,6 +31,7 @@ class Registry:
         finally:
             db.close()
 
+    # Keep register behavior consistent across callers.
     def register(self, project: Project) -> Project:
         with self.connect() as db:
             db.execute(
@@ -39,11 +42,13 @@ class Registry:
             )
         return project
 
+    # Keep list behavior consistent across callers.
     def list(self) -> list[Project]:
         with self.connect() as db:
             rows = db.execute("SELECT metadata FROM projects ORDER BY name, root").fetchall()
         return [Project.model_validate_json(row[0]) for row in rows]
 
+    # Keep lookup behavior consistent across callers.
     def lookup(self, selector: str) -> Project:
         projects = self.list()
         exact = [p for p in projects if p.id == selector]
@@ -56,6 +61,7 @@ class Registry:
             raise ValueError("Ambiguous project name; use an ID or explicit path")
         return matches[0]
 
+    # Keep unregister behavior consistent across callers.
     def unregister(self, selector: str) -> RegistryResult:
         project = self.lookup(selector)
         with self.connect() as db:

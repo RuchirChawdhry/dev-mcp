@@ -17,11 +17,13 @@ from .symbols import is_test_path
 MAX_LIMIT = 100
 
 
+# Validate limit in a single reusable operation.
 def validate_limit(limit: int) -> None:
     if not 1 <= limit <= MAX_LIMIT:
         raise ValueError("limit must be 1–100")
 
 
+# Keep fts query behavior consistent across callers.
 def fts_query(query: str) -> str:
     if len(query) > 500:
         raise ValueError("Query exceeds 500 characters")
@@ -31,6 +33,7 @@ def fts_query(query: str) -> str:
     return " AND ".join(f'"{word}"' for word in words)
 
 
+# Keep code search behavior consistent across callers.
 def code_search(
     store: IndexStore, project_ids: list[str], query: str, limit: int = 20
 ) -> CodeSearch:
@@ -65,6 +68,7 @@ def code_search(
     return result
 
 
+# Keep cross project search behavior consistent across callers.
 def cross_project_search(
     store: IndexStore, registry: Registry, query: str, limit: int = 20
 ) -> CodeSearch:
@@ -85,6 +89,7 @@ def cross_project_search(
     return result
 
 
+# Keep symbol search behavior consistent across callers.
 def symbol_search(
     store: IndexStore, project_ids: list[str], query: str, kind: str | None = None, limit: int = 30
 ) -> SymbolSearch:
@@ -121,6 +126,7 @@ def symbol_search(
 MAX_REFERENCE_CHUNKS = 1000
 
 
+# Keep references behavior consistent across callers.
 def references(
     store: IndexStore,
     project_id: str,
@@ -225,6 +231,7 @@ def references(
     return result
 
 
+# Keep related tests behavior consistent across callers.
 def related_tests(
     store: IndexStore, project_id: str, identifier: str, limit: int = 50
 ) -> ReferenceSearch:

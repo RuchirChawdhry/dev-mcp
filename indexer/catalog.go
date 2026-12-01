@@ -133,4 +133,3 @@ func catalog(db *sql.DB, p project) (result, error) {
 	}
 	return out, tx.Commit()
 }
-

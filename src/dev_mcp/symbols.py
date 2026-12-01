@@ -32,6 +32,7 @@ CLASS = re.compile(
 MAX_SYMBOLS = 2000
 
 
+# Keep python symbols behavior consistent across callers.
 def python_symbols(text: str) -> list[Symbol]:
     try:
         tree = ast.parse(text)
@@ -40,9 +41,11 @@ def python_symbols(text: str) -> list[Symbol]:
     symbols = []
 
     class Visitor(ast.NodeVisitor):
+        # Keep reusable state local to this instance.
         def __init__(self):
             self.scope = []
 
+        # Preserve qualified names and source ranges while walking syntax.
         def definition(self, node, kind):
             if len(symbols) >= MAX_SYMBOLS:
                 return
@@ -61,14 +64,17 @@ def python_symbols(text: str) -> list[Symbol]:
             self.generic_visit(node)
             self.scope.pop()
 
+        # Collect functiondef nodes during AST traversal.
         def visit_FunctionDef(self, node):
             self.definition(node, "test" if node.name.startswith("test_") else "function")
 
         visit_AsyncFunctionDef = visit_FunctionDef
 
+        # Collect classdef nodes during AST traversal.
         def visit_ClassDef(self, node):
             self.definition(node, "class")
 
+        # Collect typealias nodes during AST traversal.
         def visit_TypeAlias(self, node):
             if len(symbols) < MAX_SYMBOLS:
                 name = node.name.id
@@ -90,6 +96,7 @@ def python_symbols(text: str) -> list[Symbol]:
     return symbols
 
 
+# Check test path before using the result.
 def is_test_path(path: str) -> bool:
     item = Path(path)
     name = item.name.lower()
@@ -103,6 +110,7 @@ def is_test_path(path: str) -> bool:
     )
 
 
+# Extract symbols in a single reusable operation.
 def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
     if language == "python":
         return python_symbols(text)

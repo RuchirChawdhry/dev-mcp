@@ -54,4 +54,3 @@ func writeSource(tx *sql.Tx, id string, s source) error {
 	_, err = tx.Exec("INSERT INTO analysis_jobs(file_id,digest,language,state,updated_at) VALUES(?,?,?,'queued',?)", fileID, s.Digest, s.Language, float64(time.Now().UnixMilli())/1000)
 	return err
 }
-

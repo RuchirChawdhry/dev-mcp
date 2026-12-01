@@ -26,6 +26,7 @@ MAX_INSTRUCTION_BYTES = 32 * 1024
 MAX_INSTRUCTIONS = 24
 
 
+# Keep target directory behavior consistent across callers.
 def target_directory(project: Project, target: str | None) -> Path:
     path = (project.root / (target or ".")).resolve()
     if not path.is_relative_to(project.root):
@@ -34,6 +35,7 @@ def target_directory(project: Project, target: str | None) -> Path:
     return path if path.is_dir() else path.parent
 
 
+# Read instruction in a single reusable operation.
 def read_instruction(project: Project, path: Path, kind: str) -> InstructionFile | None:
     if not path.is_file() or path.is_symlink() or path.resolve() != path:
         return None
@@ -51,6 +53,7 @@ def read_instruction(project: Project, path: Path, kind: str) -> InstructionFile
     )
 
 
+# Keep instruction files behavior consistent across callers.
 def instruction_files(project: Project, target: str | None = None) -> Instructions:
     result = Instructions(project_id=project.id, target=target)
     # Root-level instructions, AGENTS.override.md takes precedence over AGENTS.md.
@@ -89,6 +92,7 @@ def instruction_files(project: Project, target: str | None = None) -> Instructio
     return result
 
 
+# Keep onboarding sections behavior consistent across callers.
 def onboarding_sections(
     project: Project, summary: str, instructions: Instructions
 ) -> list[ContextSection]:
@@ -126,10 +130,12 @@ def onboarding_sections(
 LINK = re.compile(r"https?://[^\s<>\x22')\]]+")
 
 
+# Keep documentation behavior consistent across callers.
 def documentation(project: Project, instructions: Instructions) -> Documentation:
     result = Documentation(project_id=project.id)
     seen = set()
 
+    # Append a bounded result using the shared representation.
     def add(value, kind, source):
         if value in seen or len(result.references) >= 80:
             return
@@ -168,9 +174,11 @@ def documentation(project: Project, instructions: Instructions) -> Documentation
     return result
 
 
+# Keep available tools behavior consistent across callers.
 def available_tools(project: Project) -> AgentTools:
     result = AgentTools(project_id=project.id)
 
+    # Append a bounded result using the shared representation.
     def add(name, purpose, cli, available=None):
         result.tools.append(ToolHint(name=name, purpose=purpose, cli=cli, available=available))
 
@@ -258,6 +266,7 @@ def available_tools(project: Project) -> AgentTools:
     return result
 
 
+# Keep capability sections behavior consistent across callers.
 def capability_sections(project: Project, instructions: Instructions) -> list[ContextSection]:
     tools = available_tools(project)
     docs = documentation(project, instructions)
@@ -307,6 +316,7 @@ def capability_sections(project: Project, instructions: Instructions) -> list[Co
     return sections
 
 
+# Keep profile sections behavior consistent across callers.
 def profile_sections(
     project: Project, summary: str, instructions: Instructions, profile: Profile
 ) -> list[ContextSection]:
@@ -332,6 +342,7 @@ def profile_sections(
     return sections
 
 
+# Keep task sections behavior consistent across callers.
 def task_sections(task: str, hits) -> list[ContextSection]:
     if not task.strip() or len(task) > 500:
         raise ValueError("Task must contain 1–500 characters")
@@ -360,6 +371,7 @@ def task_sections(task: str, hits) -> list[ContextSection]:
     return sections
 
 
+# Keep render context behavior consistent across callers.
 def render_context(
     project: Project,
     profile: Profile,

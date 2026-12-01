@@ -94,6 +94,7 @@ from .verification import discover_runners, focused_args
 
 
 class DevelopmentService:
+    # Keep reusable state local to this instance.
     def __init__(self, configuration: Path | None = None, registry: Path | None = None):
         self.configuration = configuration or config_path()
         self.config = load_global(self.configuration)
@@ -102,6 +103,7 @@ class DevelopmentService:
         self.index = IndexStore(self.registry.path)
         self.snapshots = SnapshotStore(self.registry)
 
+    # Discover local projects. Register only when explicitly requested.
     def discover_projects(
         self, path: str | None = None, max_depth: int | None = None, register: bool = False
     ) -> DiscoveryResult:
@@ -137,24 +139,29 @@ class DevelopmentService:
                     self.registry.register(project)
         return output
 
+    # Return stored project snapshots and stable path-derived identifiers.
     def list_projects(self) -> list[Project]:
         """Return stored project snapshots and stable path-derived identifiers."""
         return self.registry.list()
 
+    # Register a local project without installing dependencies or running tasks.
     def register_project(self, path: str) -> Project:
         """Register a local project without installing dependencies or running tasks."""
         return self.registry.register(inspect_project(find_root(Path(path))))
 
+    # Remove a registry record by unique name or ID; never delete project files.
     def unregister_project(self, project: str) -> RegistryResult:
         """Remove a registry record by unique name or ID; never delete project files."""
         return self.registry.unregister(project)
 
+    # Add an explicit workspace search root to the global YAML configuration.
     def add_workspace(self, path: str) -> ConfigResult:
         """Add an explicit workspace search root to the global YAML configuration."""
         result = add_workspace(Path(path), self.configuration)
         self.config = result.config
         return result
 
+    # Keep resolve behavior consistent across callers.
     def resolve(self, project: str | None) -> Project:
         if project is None:
             return inspect_project(find_root(Path.cwd()))
@@ -175,28 +182,34 @@ class DevelopmentService:
         # Re-inspect live metadata rather than treating registry snapshots as current.
         return inspect_project(record.root)
 
+    # Read live project metadata; pass a project ID, unique name, or explicit path.
     def project_context(self, project: str | None = None) -> Project:
         """Read live project metadata; pass a project ID, unique name, or explicit path."""
         return self.resolve(project)
 
+    # Discover available operations and stacks without executing project tasks.
     def project_capabilities(self, project: str | None = None) -> Capabilities:
         """Discover available operations and stacks without executing project tasks."""
         return capabilities(self.resolve(project))
 
+    # Return bounded relative project paths, excluding common generated directories.
     def project_structure(
         self, project: str | None = None, max_depth: int = 2, limit: int = 100
     ) -> Structure:
         """Return bounded relative project paths, excluding common generated directories."""
         return structure(self.resolve(project), max_depth, limit)
 
+    # Inspect literal Taskfile commands, descriptions, and known includes.
     def list_tasks(self, project: str | None = None) -> TaskInventory:
         """Inspect literal Taskfile commands, descriptions, and known includes."""
         return list_tasks(self.resolve(project))
 
+    # Inspect a literal task declaration and its source without execution.
     def inspect_task(self, project: str, task: str) -> TaskDetail:
         """Inspect a literal task declaration and its source without execution."""
         return inspect_task(self.resolve(project), task)
 
+    # Run a public Task in an explicitly trusted project.
     def run_task(
         self, project: str, task: str, timeout: int = 300, args: list[str] | None = None
     ) -> ExecutionResult:
@@ -209,6 +222,7 @@ class DevelopmentService:
             )
         return execute(resolved, task, timeout, args, self.executions)
 
+    # Run 1–10 trusted public tasks sequentially; stop at the first failure. Timeout is per task.
     def run_tasks(
         self, project: str, tasks: list[str], timeout: int = 300, args: list[str] | None = None
     ) -> TaskBatchResult:
@@ -241,10 +255,12 @@ class DevelopmentService:
             skipped=tasks[len(results) :],
         )
 
+    # List active invocations for the selected project.
     def running_tasks(self, project: str, limit: int = 20) -> list[ExecutionResult]:
         """List active invocations for the selected project."""
         return self.executions.list(self.resolve(project).id, limit, running_only=True)
 
+    # Request cancellation; the owning runner terminates its own process group.
     def cancel_task(self, project: str, execution_id: str) -> CancellationResult:
         """Request cancellation; the owning runner terminates its own process group."""
         resolved = self.resolve(project)
@@ -253,20 +269,24 @@ class DevelopmentService:
             project_id=resolved.id, execution_id=execution_id, requested=requested
         )
 
+    # Return bounded persisted task execution results for this project.
     def task_results(self, project: str, limit: int = 20) -> list[ExecutionResult]:
         """Return bounded persisted task execution results for this project."""
         return self.executions.list(self.resolve(project).id, limit)
 
+    # Detect candidate test runners without executing project code.
     def discover_test_runners(self, project: str) -> TestRunnerInventory:
         """Detect candidate test runners without executing project code."""
         return discover_runners(self.resolve(project))
 
+    # Execute a mapped check or explicitly named public Task.
     def run_checks(self, project: str, scope: str = "check", timeout: int = 300) -> ExecutionResult:
         """Execute a mapped check or explicitly named public Task."""
         resolved = self.resolve(project)
         name = capabilities(resolved).operations.get(scope, scope)
         return self.run_task(project, name, timeout)
 
+    # Execute the project's mapped test task, with optional supported selectors.
     def run_tests(
         self,
         project: str,
@@ -282,14 +302,17 @@ class DevelopmentService:
         args = focused_args(resolved, inventory, files, match)
         return self.run_task(project, inventory.task, timeout, args)
 
+    # Read bounded CTRF and JUnit reports without rerunning tests.
     def test_results(self, project: str) -> TestResults:
         """Read bounded CTRF and JUnit reports without rerunning tests."""
         return test_results(self.resolve(project))
 
+    # Read the selected worktree status without staging or committing changes.
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""
         return git_status(self.resolve(project))
 
+    # Diagnose the Dev MCP environment and registry, not application services.
     def doctor(self) -> DoctorResult:
         """Diagnose the Dev MCP environment and registry, not application services."""
         checks = [
@@ -313,6 +336,7 @@ class DevelopmentService:
         checks.extend(session_diagnostics())
         return DoctorResult(ok=not any(check.status == "error" for check in checks), checks=checks)
 
+    # Incrementally index a project's allowed local source files; force re-reads all candidates.
     def index_refresh(self, project: str, force: bool = False) -> IndexRefresh:
         """Incrementally index a project's allowed local source files; force re-reads all candidates."""
         if self.index.active():
@@ -321,16 +345,19 @@ class DevelopmentService:
             )
         return refresh(self.index, self.resolve(project), force)
 
+    # Report index size, snapshot timestamp and stat-based freshness.
     def index_stats(self, project: str, live: bool = True) -> IndexStats:
         """Report index size, snapshot timestamp and stat-based freshness."""
         return index_stats(self.index, self.resolve(project), live)
 
+    # Remove one project's persisted source index; do not delete source or registry records.
     def index_clear(self, project: str) -> IndexStats:
         """Remove one project's persisted source index; do not delete source or registry records."""
         if self.index.active():
             raise ValueError("Stop the background catalog before clearing an index")
         return clear_index(self.index, self.resolve(project))
 
+    # Watch filesystem changes for a bounded foreground interval and refresh on events.
     def index_watch(self, project: str, seconds: int = 30) -> WatchResult:
         """Watch filesystem changes for a bounded foreground interval and refresh on events."""
         if self.index.active():
@@ -373,6 +400,7 @@ class DevelopmentService:
             warnings.append("Index is incomplete; results may omit or retain outdated entries")
         return project, warnings
 
+    # BM25-ranked lexical code search with relative paths and chunk line ranges.
     def search_code(
         self, project: str, query: str, limit: int = 20, refresh_index: bool = True
     ) -> CodeSearch:
@@ -382,10 +410,12 @@ class DevelopmentService:
         result.warnings.extend(warnings)
         return result
 
+    # Search saved indexes of registered projects only; does not scan every workspace.
     def search_across_projects(self, query: str, limit: int = 20) -> CodeSearch:
         """Search saved indexes of registered projects only; does not scan every workspace."""
         return cross_project_search(self.index, self.registry, query, limit)
 
+    # Find source definitions by name and kind; distinguish AST from heuristic results.
     def search_symbols(
         self,
         project: str,
@@ -400,6 +430,7 @@ class DevelopmentService:
         result.warnings.extend(warnings)
         return result
 
+    # Find AST identifier occurrences with lexical fallback; not a compiler-resolved call graph.
     def find_references(
         self, project: str, identifier: str, limit: int = 50, refresh_index: bool = True
     ) -> ReferenceSearch:
@@ -409,6 +440,7 @@ class DevelopmentService:
         result.warnings.extend(warnings)
         return result
 
+    # Find candidate tests mentioning an identifier; not measured coverage.
     def find_related_tests(
         self, project: str, identifier: str, limit: int = 50, refresh_index: bool = True
     ) -> ReferenceSearch:
@@ -418,6 +450,7 @@ class DevelopmentService:
         result.warnings.extend(warnings)
         return result
 
+    # Discover supported technology adapters and evidence.
     def list_adapters(self, project: str) -> AdapterInventory:
         """Discover supported technology adapters and evidence."""
         return inventory(
@@ -433,150 +466,180 @@ class DevelopmentService:
             ],
         )
 
+    # Discover Python modules and packages.
     def list_modules(self, project: str, query: str = "", limit: int = 100) -> PythonInventory:
         """Discover Python modules and packages."""
         return python.list_modules(self.resolve(project), query, limit)
 
+    # Inspect static Python import declarations.
     def list_imports(self, project: str, module: str = "", limit: int = 100) -> ImportInventory:
         """Inspect static Python import declarations."""
         return python.list_imports(self.resolve(project), module, limit)
 
+    # Discover literal FastAPI apps and routers.
     def discover_entrypoints(self, project: str) -> EntrypointInventory:
         """Discover literal FastAPI apps and routers."""
         return fastapi.discover_entrypoints(self.resolve(project))
 
+    # List static FastAPI routes and mounted prefixes.
     def list_endpoints(self, project: str) -> EndpointInventory:
         """List static FastAPI routes and mounted prefixes."""
         return fastapi.endpoint_inventory(self.resolve(project))
 
+    # Inspect a static route and matching saved OpenAPI operation.
     def inspect_endpoint(self, project: str, method: str, path: str) -> EndpointDetail:
         """Inspect a static route and matching saved OpenAPI operation."""
         return fastapi.inspect_endpoint(self.resolve(project), method, path)
 
+    # Compare saved OpenAPI operations with static routes and generated path presence.
     def inspect_openapi(self, project: str) -> OpenAPIResult:
         """Compare saved OpenAPI operations with static routes and generated path presence."""
         return fastapi.inspect_openapi(self.resolve(project))
 
+    # Find literal endpoint consumer and test candidates.
     def find_endpoint_consumers(self, project: str, path: str, limit: int = 50) -> UsageInventory:
         """Find literal endpoint consumer and test candidates."""
         return fastapi.endpoint_consumers(self.resolve(project), path, limit)
 
+    # Discover Svelte components and heuristic prop declarations.
     def list_components(
         self, project: str, search: str = "", category: str = "all", limit: int = 100
     ) -> ComponentInventory:
         """Discover Svelte components and heuristic prop declarations."""
         return svelte.list_components(self.resolve(project), search, category, limit)
 
+    # Find direct and barrel import candidates for a Svelte component.
     def find_component_usage(self, project: str, component: str, limit: int = 50) -> UsageInventory:
         """Find direct and barrel import candidates for a Svelte component."""
         return svelte.component_usage(self.resolve(project), component, limit)
 
+    # Discover literal page registrations and Svelte page files.
     def list_pages(self, project: str, limit: int = 100) -> PageInventory:
         """Discover literal page registrations and Svelte page files."""
         return svelte.list_pages(self.resolve(project), limit)
 
+    # Discover workspace-local SQLite database configuration.
     def discover_databases(self, project: str) -> DatabaseInventory:
         """Discover workspace-local SQLite database configuration."""
         return sqlite.discover_databases(self.resolve(project))
 
+    # Inspect SQLite schema, indexes and constraints without reading records.
     def database_schema(
         self, project: str, database: str | None = None, table: str | None = None
     ) -> DatabaseSchema:
         """Inspect SQLite schema, indexes and constraints without reading records."""
         return sqlite.database_schema(self.resolve(project), database, table)
 
+    # Inspect SQLite metadata and optional integrity checks read-only.
     def database_status(
         self, project: str, database: str | None = None, integrity: str = "none"
     ) -> DatabaseStatus:
         """Inspect SQLite metadata and optional integrity checks read-only."""
         return sqlite.database_status(self.resolve(project), database, integrity)
 
+    # Compare project declarations, lock metadata and installed versions.
     def dependency_status(self, project: str, limit: int = 150) -> DependencyInventory:
         """Compare project declarations, lock metadata and installed versions."""
         return environment.dependency_status(self.resolve(project), limit)
 
+    # Inspect configured loopback listeners and optional TCP reachability.
     def service_status(self, project: str, probe: bool = False) -> ServiceInventory:
         """Inspect configured loopback listeners and optional TCP reachability."""
         return environment.service_status(self.resolve(project), probe)
 
+    # Show the latest one or five Actions runs in the selected repository or authenticated account.
     def recent_runs(
         self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
     ) -> ActionRuns:
         """Show the latest one or five Actions runs in the selected repository or authenticated account."""
         return forge.action_runs(self.resolve(project), scope, limit)
 
+    # Show the latest one or five failed Actions runs, without logs or reruns.
     def failing_runs(
         self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
     ) -> ActionRuns:
         """Show the latest one or five failed Actions runs, without logs or reruns."""
         return forge.action_runs(self.resolve(project), scope, limit, failed=True)
 
+    # Show concise issues for the selected repository, excluding pull requests.
     def list_issues(
         self, project: str | None = None, state: IssueState = "open", limit: int = 10
     ) -> Issues:
         """Show concise issues for the selected repository, excluding pull requests."""
         return forge.list_issues(self.resolve(project), state, limit)
 
+    # Discover recorded Copier source and revision.
     def template_origin(self, project: str, template: str | None = None) -> Provenance:
         """Discover recorded Copier source and revision."""
         return copier.provenance(self.resolve(project), template)
 
+    # Inspect static questions and non-secret saved answers.
     def template_answers(
         self, project: str, template: str | None = None, ref: str | None = None
     ) -> AnswerInventory:
         """Inspect static questions and non-secret saved answers."""
         return copier.questions(self.resolve(project), template, ref)
 
+    # Discover enabled, disabled and unknown feature flags.
     def template_features(
         self, project: str, template: str | None = None, ref: str | None = None
     ) -> FeatureInventory:
         """Discover enabled, disabled and unknown feature flags."""
         return copier.features(self.resolve(project), template, ref)
 
+    # Inspect locally available versions and update candidates.
     def template_status(self, project: str, template: str | None = None) -> VersionInventory:
         """Inspect locally available versions and update candidates."""
         return copier.template_status(self.resolve(project), template)
 
+    # Compare static template layout and literal files with the generated project.
     def template_compare(
         self, project: str, template: str | None = None, ref: str | None = None, limit: int = 100
     ) -> TemplateComparison:
         """Compare static template layout and literal files with the generated project."""
         return copier.compare_structure(self.resolve(project), template, ref, limit)
 
+    # Identify feature-conditioned dependency candidates.
     def template_dependencies(
         self, project: str, template: str | None = None, ref: str | None = None
     ) -> FeatureDependencies:
         """Identify feature-conditioned dependency candidates."""
         return copier.feature_dependencies(self.resolve(project), template, ref)
 
+    # Locate project and template documentation and instructions.
     def template_docs(
         self, project: str, template: str | None = None, ref: str | None = None
     ) -> TemplateDocs:
         """Locate project and template documentation and instructions."""
         return copier.template_docs(self.resolve(project), template, ref)
 
+    # Check static Copier compatibility and review requirements.
     def template_doctor(
         self, project: str, template: str | None = None, ref: str | None = None
     ) -> TemplateDoctor:
         """Check static Copier compatibility and review requirements."""
         return copier.template_doctor(self.resolve(project), template, ref)
 
+    # Plan Copier generation without running it.
     def plan_generation(
         self, project: str, destination: str, template: str | None = None, ref: str | None = None
     ) -> CopierPlan:
         """Plan Copier generation without running it."""
         return copier.plan_generation(self.resolve(project), destination, template, ref)
 
+    # Plan a Copier update without running it.
     def plan_update(
         self, project: str, template: str | None = None, ref: str | None = None
     ) -> CopierPlan:
         """Plan a Copier update without running it."""
         return copier.plan_update(self.resolve(project), template, ref)
 
+    # Locate applicable root-to-target agent instruction files.
     def agent_instructions(self, project: str, target: str | None = None) -> Instructions:
         """Locate applicable root-to-target agent instruction files."""
         return agent_context.instruction_files(self.resolve(project), target)
 
+    # Locate project documentation and reference links without fetching them.
     def agent_docs(self, project: str, target: str | None = None) -> Documentation:
         """Locate project documentation and reference links without fetching them."""
         resolved = self.resolve(project)
@@ -584,10 +647,12 @@ class DevelopmentService:
             resolved, agent_context.instruction_files(resolved, target)
         )
 
+    # Discover a compact set of project-relevant development operations.
     def agent_tools(self, project: str) -> AgentTools:
         """Discover a compact set of project-relevant development operations."""
         return agent_context.available_tools(self.resolve(project))
 
+    # Keep agent sections behavior consistent across callers.
     def _agent_sections(
         self,
         resolved: Project,
@@ -637,6 +702,7 @@ class DevelopmentService:
         sections.sort(key=lambda section: order.get(section.name, 11))
         return instructions, sections
 
+    # Build budgeted project context; task search uses saved index only.
     def agent_context(
         self,
         project: str,
@@ -657,6 +723,7 @@ class DevelopmentService:
             )
         return result
 
+    # Save explicit task checkpoint notes, not chat transcripts or source text.
     def agent_snapshot(
         self,
         project: str,
@@ -672,12 +739,14 @@ class DevelopmentService:
             self.resolve(project), client, session, task, target, completed, next_steps
         )
 
+    # List current project's nonexpired checkpoint metadata, newest first.
     def list_checkpoints(
         self, project: str, client: AgentClient | None = None, limit: int = 10
     ) -> CheckpointInventory:
         """List current project's nonexpired checkpoint metadata, newest first."""
         return self.snapshots.list(self.resolve(project), client, limit)
 
+    # Restore only the same project/client/session checkpoint and recompute current state.
     def agent_restore(
         self,
         project: str,
@@ -736,14 +805,17 @@ class DevelopmentService:
             else ["No matching recent checkpoint; returned live project context only."],
         )
 
+    # Return a review-only Codex or Claude Code hook configuration.
     def agent_hook_config(self, client: AgentClient) -> HookConfiguration:
         """Return a review-only Codex or Claude Code hook configuration."""
         return agent_hooks.hook_configuration(client)
 
+    # Inspect client availability and project hook declarations without running clients.
     def agent_doctor(self, project: str) -> AgentDiagnostics:
         """Inspect client availability and project hook declarations without running clients."""
         return agent_hooks.integration_diagnostics(self.resolve(project))
 
+    # Remove one session checkpoint, not project files.
     def agent_clear_snapshot(
         self, project: str, client: AgentClient, session: str
     ) -> RegistryResult:
@@ -753,11 +825,13 @@ class DevelopmentService:
             project_id=resolved.id, removed=self.snapshots.clear(resolved, client, session)
         )
 
+    # Keep package ecosystem behavior consistent across callers.
     def _package_ecosystem(self, ecosystem: Ecosystem | None, project: str | None) -> Ecosystem:
         if ecosystem is not None:
             return ecosystem
         return packages.infer_ecosystem(self.resolve(project))
 
+    # Find packages through native metadata commands or official registry metadata.
     def search_packages(
         self,
         query: str,
@@ -768,18 +842,21 @@ class DevelopmentService:
         """Find packages through native metadata commands or official registry metadata."""
         return packages.search_packages(self._package_ecosystem(ecosystem, project), query, limit)
 
+    # Inspect a package's direct declared dependencies without installing it.
     def package_dependencies(
         self, package: str, ecosystem: Ecosystem | None = None, project: str | None = None
     ) -> PackageResult:
         """Inspect a package's direct declared dependencies without installing it."""
         return packages.package_dependencies(self._package_ecosystem(ecosystem, project), package)
 
+    # Find declared documentation and repository URLs without fetching them.
     def package_documentation(
         self, package: str, ecosystem: Ecosystem | None = None, project: str | None = None
     ) -> PackageResult:
         """Find declared documentation and repository URLs without fetching them."""
         return packages.package_documentation(self._package_ecosystem(ecosystem, project), package)
 
+    # Return a bounded live project summary suitable for agent context recovery.
     def context_summary(self, project: str | None = None) -> ContextSummary:
         """Return a bounded live project summary suitable for agent context recovery."""
         resolved = self.resolve(project)

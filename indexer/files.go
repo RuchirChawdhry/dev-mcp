@@ -186,4 +186,3 @@ func readSource(root, name, lang string) (source, error) {
 	digest := sha256.Sum256(data)
 	return source{Path: name, Language: lang, Digest: hex.EncodeToString(digest[:]), Text: strings.TrimPrefix(string(data), "\ufeff"), Mtime: info.ModTime().UnixNano(), Size: info.Size()}, nil
 }
-

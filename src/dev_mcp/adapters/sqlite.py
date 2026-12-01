@@ -24,6 +24,7 @@ SUFFIXES = {".db", ".sqlite", ".sqlite3"}
 
 
 class SQLiteAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None:
         locations = discover_databases(project).databases
         if not locations:
@@ -35,6 +36,7 @@ class SQLiteAdapter:
         )
 
 
+# Discover databases in a single reusable operation.
 def discover_databases(project: Project) -> DatabaseInventory:
     config = load_project(project.root)
     result = DatabaseInventory(project_id=project.id)
@@ -96,6 +98,7 @@ def discover_databases(project: Project) -> DatabaseInventory:
     return result
 
 
+# Keep database path behavior consistent across callers.
 def database_path(project: Project, database: str | None) -> Path:
     if database is None:
         existing = [row.path for row in discover_databases(project).databases if row.exists]
@@ -108,6 +111,7 @@ def database_path(project: Project, database: str | None) -> Path:
     return path
 
 
+# Keep open database behavior consistent across callers.
 @contextmanager
 def open_database(path: Path):
     connection = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=2)
@@ -122,6 +126,7 @@ def open_database(path: Path):
         connection.close()
 
 
+# Keep database schema behavior consistent across callers.
 def database_schema(
     project: Project, database: str | None = None, table: str | None = None
 ) -> DatabaseSchema:
@@ -180,6 +185,7 @@ def database_schema(
     return result
 
 
+# Keep database status behavior consistent across callers.
 def database_status(
     project: Project,
     database: str | None = None,

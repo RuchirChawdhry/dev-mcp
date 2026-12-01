@@ -38,15 +38,18 @@ SKIP = {".git", ".venv", "node_modules", "vendor", "dist", "build", "target", "_
 MAX_SCAN_DIRS = 10000
 
 
+# Keep identity behavior consistent across callers.
 def identity(root: Path) -> str:
     canonical = os.path.normcase(str(root.resolve()))
     return hashlib.sha256(os.fsencode(canonical)).hexdigest()[:24]
 
 
+# Keep markers behavior consistent across callers.
 def markers(root: Path) -> list[str]:
     return [marker for marker in MARKERS if (root / marker).exists()]
 
 
+# Find root in a single reusable operation.
 def find_root(path: Path) -> Path:
     path = path.expanduser().resolve(strict=True)
     if path.is_file():
@@ -63,6 +66,7 @@ def find_root(path: Path) -> Path:
     raise ValueError(f"No project markers found for {path}")
 
 
+# Keep git identity behavior consistent across callers.
 def git_identity(root: Path) -> GitIdentity | None:
     for candidate in (root, *root.parents):
         dotgit = candidate / ".git"
@@ -78,6 +82,7 @@ def git_identity(root: Path) -> GitIdentity | None:
     return None
 
 
+# Keep package data behavior consistent across callers.
 def package_data(root: Path) -> dict:
     path = root / "package.json"
     if not path.is_file():
@@ -88,6 +93,7 @@ def package_data(root: Path) -> dict:
     return data
 
 
+# Inspect project in a single reusable operation.
 def inspect_project(root: Path) -> Project:
     root = root.resolve(strict=True)
     config = load_project(root)
@@ -166,6 +172,7 @@ def inspect_project(root: Path) -> Project:
     )
 
 
+# Keep discover behavior consistent across callers.
 def discover(path: Path, max_depth: int, max_projects: int) -> DiscoveryResult:
     path = path.expanduser().resolve(strict=True)
     if not path.is_dir():

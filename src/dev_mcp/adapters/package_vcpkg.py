@@ -8,6 +8,7 @@ from pathlib import Path
 from .package_common import dep, hit, link, obj, partial, run
 
 
+# Keep vcpkg package behavior consistent across callers.
 def vcpkg_package(result):
     result.source = "vcpkg local ports"
     if result.operation == "search":

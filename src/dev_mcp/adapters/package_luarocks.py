@@ -5,6 +5,7 @@ import re
 from .package_common import dep, hit, link, partial, run
 
 
+# Keep luarocks package behavior consistent across callers.
 def luarocks_package(result):
     result.source = "luarocks"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", result.query):

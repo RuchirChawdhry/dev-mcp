@@ -5,6 +5,7 @@ import re
 from .package_common import dep, hit, link, partial, run
 
 
+# Keep apt package behavior consistent across callers.
 def apt_package(result):
     result.source = "apt-cache (local package index)"
     if result.operation == "search":
