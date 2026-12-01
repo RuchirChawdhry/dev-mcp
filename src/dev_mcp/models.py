@@ -151,6 +151,7 @@ class ExecutionResult(Model):
     state: Literal["running", "succeeded", "failed", "cancelled", "timed_out", "abandoned"]
     started_at: float
     finished_at: float | None = None
+    duration_seconds: float | None = None
     timeout_seconds: int
     exit_code: int | None = None
     stdout: str = ""

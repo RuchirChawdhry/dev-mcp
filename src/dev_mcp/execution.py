@@ -1,13 +1,13 @@
 """Controlled execution of explicit, statically discovered Go Task commands."""
 
 import os
+import re
 import shutil
 import signal
 import subprocess
 import tempfile
 import time
 import uuid
-from pathlib import Path
 
 from .models import ExecutionResult, Project
 from .taskfiles import inspect_task, list_tasks
@@ -51,7 +51,7 @@ def validate_task(project: Project, name: str) -> tuple[str, str]:
     inventory = list_tasks(project)
     detail = inspect_task(project, name)
     task = detail.task
-    if task.internal or task.name.startswith("-") or any(ch.isspace() for ch in task.name):
+    if task.internal or task.name.startswith("-") or "=" in task.name or any(ch.isspace() for ch in task.name):
         raise ValueError("Only public, literal Task names may be executed")
     if not inventory.source:
         raise ValueError("No Taskfile found")
@@ -107,4 +107,14 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
         result.stderr, b = read_tail(err)
         result.output_truncated = a or b
     result.finished_at = time.time()
+    result.duration_seconds = round(result.finished_at - result.started_at, 3)
+    result.stdout = redact(result.stdout)
+    result.stderr = redact(result.stderr)
     return result
+
+
+def redact(text: str) -> str:
+    """Best-effort redaction; output must still be treated as potentially sensitive."""
+    text = re.sub(r"(?i)(bearer\s+)[^\s,;]+", r"\1[redacted]", text)
+    return re.sub(r"(?i)((?:token|password|secret|api[_-]?key)\s*[:=]\s*)[^\s,;]+",
+                  r"\1[redacted]", text)
