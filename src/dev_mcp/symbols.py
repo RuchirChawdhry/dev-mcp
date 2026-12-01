@@ -47,7 +47,7 @@ def python_symbols(text: str) -> list[Symbol]:
             self.scope.pop()
 
         def visit_FunctionDef(self, node):
-            self.definition(node, "function")
+            self.definition(node, "test" if node.name.startswith("test_") else "function")
 
         visit_AsyncFunctionDef = visit_FunctionDef
 
@@ -67,6 +67,14 @@ def python_symbols(text: str) -> list[Symbol]:
     return symbols
 
 
+def is_test_path(path: str) -> bool:
+    item = Path(path)
+    name = item.name.lower()
+    return (any(part.lower() in {"tests", "test", "__tests__", "spec", "specs", "androidtest"} for part in item.parts[:-1])
+            or name.startswith(("test_", "test-", "test."))
+            or bool(re.search(r"(?:_test|\.test|\.spec|_spec|test)\.[a-z]+$", name)))
+
+
 def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
     if language == "python":
         return python_symbols(text)
@@ -81,6 +89,13 @@ def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
     for line, raw in enumerate(text.splitlines(), 1):
         if len(result) >= MAX_SYMBOLS:
             break
+        if language in {"javascript", "typescript", "svelte", "vue"}:
+            test = re.match(r"^\s*(?:test|it)(?:\.(?:only|skip|todo|concurrent))?\s*\(\s*(['\x22])(.+?)\1", raw)
+            if test:
+                name = test.group(2)[:200]
+                result.append(Symbol(name=name, qualified_name=name, kind="test", line=line, end_line=line,
+                                     method="heuristic"))
+                continue
         match = CLASS.match(raw) if language in {"javascript", "typescript", "cpp", "csharp", "java", "kotlin", "svelte", "vue"} else None
         kind = "class"
         if not match:
@@ -98,6 +113,8 @@ def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
                 continue
         if match:
             name = match.group(1)
+            if kind == "function" and is_test_path(path) and (name.startswith(("test_", "Test")) or name.endswith("Test")):
+                kind = "test"
             if kind == "function" and Path(path).suffix.lower() in {".jsx", ".tsx"} and name[0].isupper():
                 kind = "component"
             result.append(Symbol(name=name, qualified_name=name, kind=kind, line=line, end_line=line,
