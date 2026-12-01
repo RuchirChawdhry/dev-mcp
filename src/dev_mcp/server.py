@@ -52,6 +52,7 @@ from .index_models import (
     WatchResult,
 )
 from .models import ExecutionResult, RegistryResult
+from .package_models import Ecosystem, PackageResult
 from .service import DevelopmentService
 
 
@@ -414,5 +415,23 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
     async def agent_doctor(project: str) -> AgentDiagnostics:
         """Inspect agent integration."""
         return await asyncio.to_thread(service.agent_doctor, project)
+
+    @server.tool
+    async def search_packages(query: str, ecosystem: Ecosystem | None = None,
+                              project: str | None = None, limit: int = 10) -> PackageResult:
+        """Find existing packages by name or keywords where supported. No installation."""
+        return await asyncio.to_thread(service.search_packages, query, ecosystem, project, limit)
+
+    @server.tool
+    async def package_dependencies(package: str, ecosystem: Ecosystem | None = None,
+                                   project: str | None = None) -> PackageResult:
+        """Inspect direct declared dependencies, not a resolved graph."""
+        return await asyncio.to_thread(service.package_dependencies, package, ecosystem, project)
+
+    @server.tool
+    async def package_documentation(package: str, ecosystem: Ecosystem | None = None,
+                                    project: str | None = None) -> PackageResult:
+        """Find package documentation and project links; do not fetch them."""
+        return await asyncio.to_thread(service.package_documentation, package, ecosystem, project)
 
     return server

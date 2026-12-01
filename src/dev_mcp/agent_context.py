@@ -174,6 +174,9 @@ def available_tools(project: Project) -> AgentTools:
     def add(name, purpose, cli, available=None):
         result.tools.append(ToolHint(name=name, purpose=purpose, cli=cli, available=available))
 
+    add("search_packages", "Discover existing libraries before implementing new functionality", "dev-mcp packages search")
+    add("package_dependencies", "Inspect declared package dependencies", "dev-mcp packages dependencies")
+    add("package_documentation", "Find package reference links", "dev-mcp packages documentation")
     add("project_context", "Discover project identity and stack", "dev-mcp project context")
     add("search_code", "Ranked source search before broad file reads", "dev-mcp search code")
     add("search_symbols", "Find declarations", "dev-mcp search symbols")
