@@ -1,0 +1,49 @@
+"""Typed technology adapter contracts."""
+
+from typing import Literal
+
+from pydantic import Field
+
+from .models import Model
+
+
+class AdapterResult(Model):
+    project_id: str
+    warnings: list[str] = Field(default_factory=list)
+    truncated: bool = False
+
+
+class AdapterCapability(Model):
+    name: str
+    operations: list[str]
+    evidence: list[str]
+
+
+class AdapterInventory(AdapterResult):
+    adapters: list[AdapterCapability] = Field(default_factory=list)
+
+
+class SourceLocation(Model):
+    path: str
+    line: int = 1
+
+
+class PythonModule(Model):
+    name: str
+    path: str
+    package: bool = False
+
+
+class PythonInventory(AdapterResult):
+    modules: list[PythonModule] = Field(default_factory=list)
+
+
+class ImportReference(SourceLocation):
+    module: str
+    names: list[str] = Field(default_factory=list)
+    level: int = 0
+    local: bool = False
+
+
+class ImportInventory(AdapterResult):
+    imports: list[ImportReference] = Field(default_factory=list)
