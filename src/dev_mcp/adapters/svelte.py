@@ -1,0 +1,61 @@
+"""Static Svelte inspection. No Node process or project compiler imports."""
+
+import re
+from pathlib import PurePosixPath
+
+from ..adapter_models import AdapterCapability, Component, ComponentInventory, ComponentProp
+from ..models import Project
+from .common import MAX_ITEMS, sources
+
+SCRIPTS = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.S | re.I)
+LEGACY_PROP = re.compile(r"\bexport\s+let\s+([A-Za-z_$][\w$]*)\s*(?::\s*([^=;\n]+))?")
+RUNE_PROP = re.compile(r"\b(?:let|const)\s+(\{[^{}]{1,1500}\}|[A-Za-z_$][\w$]*)\s*(?::\s*([^=\n]{1,500}))?\s*=\s*\$props\s*(?:<([^>\n]{1,500})>)?\s*\(", re.S)
+
+
+class SvelteAdapter:
+    def capability(self, project: Project) -> AdapterCapability | None:
+        if "svelte" not in project.stacks:
+            return None
+        return AdapterCapability(name="svelte", operations=["list_components", "find_component_usage", "list_pages"],
+                                 evidence=["Svelte dependency"])
+
+
+def category(path: str) -> str:
+    parts = PurePosixPath(path).parts
+    if "pages" in parts or "routes" in parts:
+        return "page"
+    if "ui" in parts and "components" in parts:
+        return "ui"
+    return "application"
+
+
+def props(source: str) -> list[ComponentProp]:
+    result = []
+    for script in SCRIPTS.finditer(source):
+        text = script.group(1)
+        for match in LEGACY_PROP.finditer(text):
+            result.append(ComponentProp(binding=match[1], annotation=match[2].strip() if match[2] else None,
+                                        syntax="legacy"))
+        for match in RUNE_PROP.finditer(text):
+            annotation = match[2] or match[3]
+            result.append(ComponentProp(binding=match[1].strip(), annotation=annotation.strip() if annotation else None,
+                                        syntax="runes"))
+    return result[:100]
+
+
+def list_components(project: Project, search: str = "", category_filter: str = "all", limit: int = 100) -> ComponentInventory:
+    if category_filter not in {"all", "page", "ui", "application"} or not 1 <= limit <= MAX_ITEMS:
+        raise ValueError("Invalid component category or limit")
+    texts, warnings, truncated = sources(project, {"svelte"})
+    result = ComponentInventory(project_id=project.id, warnings=warnings, truncated=truncated)
+    for path, source in sorted(texts.items()):
+        kind = category(path)
+        if (category_filter != "all" and kind != category_filter) or search.casefold() not in path.casefold():
+            continue
+        if len(result.components) >= limit:
+            result.truncated = True
+            break
+        result.components.append(Component(name=PurePosixPath(path).stem, path=path,
+            category=kind, props=props(source)))
+    result.warnings.append("Heuristic Svelte props; complex destructuring and type expressions may be incomplete.")
+    return result

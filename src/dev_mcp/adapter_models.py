@@ -104,3 +104,20 @@ class Usage(SourceLocation):
 
 class UsageInventory(AdapterResult):
     usages: list[Usage] = Field(default_factory=list)
+
+
+class ComponentProp(Model):
+    binding: str
+    annotation: str | None = None
+    syntax: Literal["legacy", "runes"]
+
+
+class Component(SourceLocation):
+    name: str
+    category: Literal["page", "ui", "application"]
+    props: list[ComponentProp] = Field(default_factory=list)
+    method: Literal["heuristic"] = "heuristic"
+
+
+class ComponentInventory(AdapterResult):
+    components: list[Component] = Field(default_factory=list)
