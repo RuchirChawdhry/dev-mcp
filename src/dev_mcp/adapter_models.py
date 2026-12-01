@@ -144,3 +144,23 @@ class DatabaseLocation(Model):
 
 class DatabaseInventory(AdapterResult):
     databases: list[DatabaseLocation] = Field(default_factory=list)
+
+
+class DatabaseObject(Model):
+    name: str
+    kind: str
+    table: str
+    ddl: str | None = None
+
+
+class DatabaseTable(Model):
+    name: str
+    columns: list[dict] = Field(default_factory=list)
+    foreign_keys: list[dict] = Field(default_factory=list)
+    indexes: list[dict] = Field(default_factory=list)
+
+
+class DatabaseSchema(AdapterResult):
+    path: str
+    objects: list[DatabaseObject] = Field(default_factory=list)
+    tables: list[DatabaseTable] = Field(default_factory=list)

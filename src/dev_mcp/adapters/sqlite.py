@@ -6,7 +6,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from ..adapter_models import AdapterCapability, DatabaseInventory, DatabaseLocation
+from ..adapter_models import AdapterCapability, DatabaseInventory, DatabaseLocation, DatabaseObject, DatabaseSchema, DatabaseTable
 from ..config import load_project
 from ..models import Project
 from .common import local_path, python_trees, call_name, literal
@@ -98,3 +98,37 @@ def open_database(path: Path):
         yield connection
     finally:
         connection.close()
+
+
+def database_schema(project: Project, database: str | None = None, table: str | None = None) -> DatabaseSchema:
+    path = database_path(project, database)
+    result = DatabaseSchema(project_id=project.id, path=path.relative_to(project.root).as_posix())
+    with open_database(path) as connection:
+        rows = connection.execute(
+            "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' "
+            "AND (? IS NULL OR tbl_name=?) ORDER BY type,name LIMIT 201", (table, table)).fetchall()
+        result.truncated = len(rows) > 200
+        for row in rows[:200]:
+            result.objects.append(DatabaseObject(name=row["name"], kind=row["type"],
+                table=row["tbl_name"], ddl=row["sql"][:4000] if row["sql"] else None))
+            if row["type"] != "table":
+                continue
+            name = row["name"]
+            item = DatabaseTable(name=name)
+            item.columns = [dict(r) for r in connection.execute("SELECT * FROM pragma_table_xinfo(?) LIMIT 201", (name,))]
+            item.foreign_keys = [dict(r) for r in connection.execute("SELECT * FROM pragma_foreign_key_list(?) LIMIT 201", (name,))]
+            for index in connection.execute("SELECT * FROM pragma_index_list(?) LIMIT 51", (name,)):
+                if len(item.indexes) >= 50:
+                    result.truncated = True
+                    break
+                entry = dict(index)
+                entry["columns"] = [dict(r) for r in connection.execute(
+                    "SELECT * FROM pragma_index_xinfo(?) LIMIT 201", (entry["name"],))]
+                result.truncated |= len(entry["columns"]) > 200
+                entry["columns"] = entry["columns"][:200]
+                item.indexes.append(entry)
+            result.truncated |= len(item.columns) > 200 or len(item.foreign_keys) > 200
+            item.columns = item.columns[:200]
+            item.foreign_keys = item.foreign_keys[:200]
+            result.tables.append(item)
+    return result
