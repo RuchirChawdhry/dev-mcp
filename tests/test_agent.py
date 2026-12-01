@@ -189,6 +189,7 @@ def test_agent_cli_mcp_parity(service, agent_project):
 
     asyncio.run(verify())
 
+
 def test_checkpoint_inventory(service, agent_project, make_project):
     root = str(agent_project)
     other = str(make_project("other-checkpoints"))
@@ -197,7 +198,10 @@ def test_checkpoint_inventory(service, agent_project, make_project):
     service.agent_snapshot(root, "codex", "expired", "Old task")
     service.agent_snapshot(other, "codex", "outside", "Other project")
     with service.registry.connect() as db:
-        db.execute("UPDATE agent_snapshots SET saved_at=? WHERE session='expired'", (time.time() - 8 * 86400,))
+        db.execute(
+            "UPDATE agent_snapshots SET saved_at=? WHERE session='expired'",
+            (time.time() - 8 * 86400,),
+        )
     result = service.list_checkpoints(root)
     assert [row.session for row in result.checkpoints] == ["second", "first"]
     assert "Not in list" not in result.model_dump_json()
@@ -205,8 +209,13 @@ def test_checkpoint_inventory(service, agent_project, make_project):
     assert service.list_checkpoints(root, limit=1).truncated
     with pytest.raises(ValueError, match="limit"):
         service.list_checkpoints(root, limit=51)
-    cli = subprocess.run([sys.executable, "-m", "dev_mcp", "agent", "checkpoints", root, "--json"],
-                         capture_output=True, text=True, check=True, timeout=30)
+    cli = subprocess.run(
+        [sys.executable, "-m", "dev_mcp", "agent", "checkpoints", root, "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
     assert json.loads(cli.stdout) == result.model_dump(mode="json")
 
     async def verify():

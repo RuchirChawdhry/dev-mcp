@@ -100,10 +100,15 @@ class SnapshotStore:
         checkpoints = []
         for row in rows[:limit]:
             snap = Snapshot.model_validate_json(row[0])
-            checkpoints.append(CheckpointSummary(
-                client=snap.client, session=snap.session, saved_at=snap.saved_at,
-                task=snap.task, target=snap.target,
-            ))
+            checkpoints.append(
+                CheckpointSummary(
+                    client=snap.client,
+                    session=snap.session,
+                    saved_at=snap.saved_at,
+                    task=snap.task,
+                    target=snap.target,
+                )
+            )
         return CheckpointInventory(
             project_id=project.id, checkpoints=checkpoints, truncated=len(rows) > limit
         )

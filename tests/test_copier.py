@@ -1,13 +1,9 @@
-import asyncio
 import json
 import shutil
 import subprocess
 import sys
 
 import pytest
-from fastmcp import Client
-
-from dev_mcp.server import create_server
 
 
 def git(root, *args):
@@ -190,7 +186,9 @@ def test_copier_cli_service_parity(service, copier_fixture):
     )
     assert json.loads(process.stdout)["latest_local_stable"] == "v2.0.0"
 
-    assert json.loads(process.stdout) == service.template_status(project, template).model_dump(mode="json")
+    assert json.loads(process.stdout) == service.template_status(project, template).model_dump(
+        mode="json"
+    )
 
 
 def test_unavailable_and_secret_answers(service, make_project, tmp_path):

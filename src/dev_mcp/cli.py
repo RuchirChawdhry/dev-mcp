@@ -185,8 +185,14 @@ def run_task(
 
 
 @tasks.command(name="run-many")
-def run_tasks(project: str, tasks: list[str], *, timeout: int = 300,
-              args: list[str] | None = None, json: bool = False):
+def run_tasks(
+    project: str,
+    tasks: list[str],
+    *,
+    timeout: int = 300,
+    args: list[str] | None = None,
+    json: bool = False,
+):
     """Run 1–10 public tasks in order, stopping on failure; arguments require one task."""
     result = invoke(DevelopmentService.run_tasks, json, project, tasks, timeout, args)
     if not result.ok:
@@ -594,8 +600,9 @@ def agent_snapshot(
 
 
 @agent_app.command(name="checkpoints")
-def list_checkpoints(project: str, *, client: AgentClient | None = None,
-                     limit: int = 10, json: bool = False):
+def list_checkpoints(
+    project: str, *, client: AgentClient | None = None, limit: int = 10, json: bool = False
+):
     """List nonexpired checkpoint metadata for one project."""
     invoke(DevelopmentService.list_checkpoints, json, project, client, limit)
 

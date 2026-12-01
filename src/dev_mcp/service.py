@@ -222,7 +222,9 @@ class DevelopmentService:
         resolved = self.resolve(project)
         trusted = load_global(self.configuration).trusted_projects
         if resolved.root not in [resolve_config_path(path, self.configuration) for path in trusted]:
-            raise ValueError("Project is not trusted for execution; configure trusted_projects globally")
+            raise ValueError(
+                "Project is not trusted for execution; configure trusted_projects globally"
+            )
         # Validate the complete batch before executing anything.
         for task in tasks:
             validate_task(resolved, task)
@@ -236,7 +238,7 @@ class DevelopmentService:
             project_id=resolved.id,
             ok=all(row.state == "succeeded" for row in results),
             results=results,
-            skipped=tasks[len(results):],
+            skipped=tasks[len(results) :],
         )
 
     def running_tasks(self, project: str, limit: int = 20) -> list[ExecutionResult]:
