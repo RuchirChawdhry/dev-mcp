@@ -1,8 +1,9 @@
 name: Dev MCP validation
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:

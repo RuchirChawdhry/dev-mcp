@@ -1,6 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 
 from .models import Project, RegistryResult
 
@@ -8,6 +9,7 @@ from .models import Project, RegistryResult
 class Registry:
     def __init__(self, path: Path):
         self.path = path
+        self._initialize_lock = Lock()
 
     @contextmanager
     def connect(self):
@@ -15,12 +17,13 @@ class Registry:
         db = sqlite3.connect(self.path, timeout=10)
         try:
             db.execute("PRAGMA busy_timeout = 10000")
-            db.execute("PRAGMA journal_mode = WAL")
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS projects ("
-                "id TEXT PRIMARY KEY, root TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
-                "metadata TEXT NOT NULL)"
-            )
+            with self._initialize_lock:
+                db.execute("PRAGMA journal_mode = WAL")
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS projects ("
+                    "id TEXT PRIMARY KEY, root TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+                    "metadata TEXT NOT NULL)"
+                )
             with db:
                 yield db
         finally:

@@ -30,6 +30,7 @@ class DevelopmentService:
     def discover_projects(
         self, path: str | None = None, max_depth: int | None = None, register: bool = False
     ) -> DiscoveryResult:
+        """Discover local projects. Register only when explicitly requested."""
         depth = self.config.max_depth if max_depth is None else max_depth
         if not 0 <= depth <= 12:
             raise ValueError("max_depth must be 0–12")
@@ -59,15 +60,19 @@ class DevelopmentService:
         return output
 
     def list_projects(self) -> list[Project]:
+        """Return stored project snapshots and stable path-derived identifiers."""
         return self.registry.list()
 
     def register_project(self, path: str) -> Project:
+        """Register a local project without installing dependencies or running tasks."""
         return self.registry.register(inspect_project(find_root(Path(path))))
 
     def unregister_project(self, project: str) -> RegistryResult:
+        """Remove a registry record by unique name or ID; never delete project files."""
         return self.registry.unregister(project)
 
     def add_workspace(self, path: str) -> ConfigResult:
+        """Add an explicit workspace search root to the global YAML configuration."""
         result = add_workspace(Path(path), self.configuration)
         self.config = result.config
         return result
@@ -88,23 +93,29 @@ class DevelopmentService:
         return inspect_project(record.root)
 
     def project_context(self, project: str | None = None) -> Project:
+        """Read live project metadata; pass a project ID, unique name, or explicit path."""
         return self.resolve(project)
 
     def project_capabilities(self, project: str | None = None) -> Capabilities:
+        """Discover available operations and stacks without executing project tasks."""
         return capabilities(self.resolve(project))
 
     def project_structure(
         self, project: str | None = None, max_depth: int = 2, limit: int = 100
     ) -> Structure:
+        """Return bounded relative project paths, excluding common generated directories."""
         return structure(self.resolve(project), max_depth, limit)
 
     def list_tasks(self, project: str | None = None) -> TaskInventory:
+        """Inspect literal Taskfile commands, descriptions, and known includes."""
         return list_tasks(self.resolve(project))
 
     def git_status(self, project: str | None = None) -> GitStatus:
+        """Read the selected worktree status without staging or committing changes."""
         return git_status(self.resolve(project))
 
     def doctor(self) -> DoctorResult:
+        """Diagnose the Dev MCP environment and registry, not application services."""
         checks = [
             Diagnostic(name="python", status="ok", detail=sys.version.split()[0]),
             Diagnostic(name="sqlite", status="ok", detail=sqlite3.sqlite_version),
@@ -123,6 +134,7 @@ class DevelopmentService:
         return DoctorResult(ok=not any(check.status == "error" for check in checks), checks=checks)
 
     def context_summary(self, project: str | None = None) -> ContextSummary:
+        """Return a bounded live project summary suitable for agent context recovery."""
         resolved = self.resolve(project)
         operations = capabilities(resolved)
         status = git_status(resolved)

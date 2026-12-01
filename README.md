@@ -40,6 +40,7 @@ See [configuration](docs/configuration.md), [commands and tools](docs/commands.m
 
 ```sh
 uv run ruff check .
+# Format changes with: uv run ruff format .
 uv run pytest --ctrf report.json --benchmark-json=benchmarks.json
 uv build
 ```

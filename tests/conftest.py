@@ -26,5 +26,5 @@ def make_project(tmp_path):
             "version: '3'\ntasks:\n  check:\n    desc: Check project\n"
             "    cmds: [exit 99]\n  private:\n    internal: true\n", encoding="utf-8"
         )
-        return root
+        return root.resolve()
     return create

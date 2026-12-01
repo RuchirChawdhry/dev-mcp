@@ -3,10 +3,11 @@ import sys
 from collections.abc import Callable
 
 from cyclopts import App
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel
 from rich.console import Console
 from rich.pretty import Pretty
 
+from .models import ErrorResult
 from .service import DevelopmentService
 
 app = App(name="dev-mcp", help="Local multi-project development intelligence.")
@@ -21,7 +22,7 @@ for group in (projects, project_app, tasks, git, context, config):
 
 
 def emit(value: BaseModel | list[BaseModel], as_json: bool) -> None:
-    data = TypeAdapter(type(value)).dump_python(value, mode="json") if isinstance(value, BaseModel) else [
+    data = value.model_dump(mode="json") if isinstance(value, BaseModel) else [
         item.model_dump(mode="json") for item in value
     ]
     if as_json:
@@ -36,7 +37,7 @@ def invoke(action: Callable, as_json: bool, *args):
     except Exception as exc:
         # CLI errors never masquerade as successful JSON results.
         if as_json:
-            print(json.dumps({"error": type(exc).__name__, "detail": str(exc)}))
+            print(ErrorResult(error=type(exc).__name__, detail=str(exc)).model_dump_json())
         else:
             print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         raise SystemExit(1) from None

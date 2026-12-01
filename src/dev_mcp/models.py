@@ -117,3 +117,8 @@ class RegistryResult(Model):
 class ConfigResult(Model):
     path: Path
     config: GlobalConfig
+
+
+class ErrorResult(Model):
+    error: str
+    detail: str
