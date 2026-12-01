@@ -790,5 +790,13 @@ def service_control(action: str, *, json: bool = False):
     invoke_local(control, json, action)
 
 
+# Inspect saved project-level dependency and export analysis.
+@service_app.command(name="knip")
+def service_knip(project: str, *, json: bool = False):
+    from .knip_worker import report
+
+    invoke(report, json, project)
+
+
 def main():
     app()

@@ -270,11 +270,17 @@ def drain(store, worker, js_worker=None, once=False):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", required=True)
-    parser.add_argument("--worker", choices=LANGUAGES, required=True)
+    parser.add_argument("--worker", choices=(*LANGUAGES, "knip"), required=True)
     parser.add_argument("--js-worker")
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
-    drain(IndexStore(Path(args.db)), args.worker, args.js_worker, args.once)
+    if args.worker == "knip":
+        from . import knip_worker
+        from .service import DevelopmentService
+
+        knip_worker.drain(DevelopmentService(registry=Path(args.db)), args.js_worker, args.once)
+    else:
+        drain(IndexStore(Path(args.db)), args.worker, args.js_worker, args.once)
 
 
 if __name__ == "__main__":

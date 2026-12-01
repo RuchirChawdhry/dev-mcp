@@ -33,6 +33,7 @@ class ProjectConfig(Model):
     ) = None
     test_reports: list[str] = Field(default_factory=list)
     index_exclude: list[str] = Field(default_factory=list)
+    index_knip: bool = False
     openapi_path: str | None = None
     generated_types_path: str | None = None
     database_paths: list[str] = Field(default_factory=list)

@@ -12,6 +12,7 @@ from threading import Event, Thread
 
 from platformdirs import user_data_path
 
+from . import knip_worker
 from .config import load_global, load_project, resolve_config_path
 from .discovery import inspect_project
 from .indexing import SKIP_DIRS
@@ -145,6 +146,8 @@ def catalog_once(service, binary, roots=None):
     )
     if result.stdout:
         print(result.stdout, end="", file=sys.stderr)
+    if result.returncode == 0:
+        knip_worker.enqueue(service, projects)
     heartbeat(service, "ready" if result.returncode == 0 else "catalog incomplete")
     return result.returncode == 0
 
@@ -205,7 +208,7 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
     try:
         while not stop.is_set():
             ok = catalog_once(service, binary, roots)
-            for language in LANGUAGES:
+            for language in (*LANGUAGES, "knip"):
                 child = workers.get(language)
                 if child is None or child.poll() is not None:
                     workers[language] = start_worker(service, language, js_worker, once)
