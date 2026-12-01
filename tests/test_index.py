@@ -166,7 +166,8 @@ def test_foreground_watcher(service, make_project):
         result = service.index_watch(str(root), seconds=2)
         future.result(timeout=5)
     assert result.refreshes >= 2
-    assert result.events >= 1
+    # A write during watcher startup may be caught by final reconciliation instead.
+    assert result.stats.freshness == "fresh"
     assert service.search_symbols(str(root), "watched_event", refresh_index=False).hits
 
 
@@ -198,3 +199,18 @@ def test_cli_and_mcp_search(service, make_project):
             assert expected["hits"][0]["project_id"] in str(result)
 
     asyncio.run(verify())
+
+
+def test_watcher_notification_path(service, make_project, monkeypatch):
+    root = make_project("watch-notification")
+
+    def notify(*args, **kwargs):
+        path = root / "notified.py"
+        path.write_text("def notified(): pass\n", encoding="utf-8")
+        yield {(1, str(path))}
+
+    monkeypatch.setattr("dev_mcp.index_watch.watch", notify)
+    result = service.index_watch(str(root), seconds=2)
+    assert result.events == 1
+    assert result.refreshes == 3
+    assert service.search_symbols(str(root), "notified", refresh_index=False).hits
