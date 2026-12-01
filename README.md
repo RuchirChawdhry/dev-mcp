@@ -7,7 +7,7 @@ Standalone local development intelligence for humans, scripts and AI agents. One
 During development, from this repository:
 
 ```sh
-uv sync
+uv sync --locked
 uv run dev-mcp --help
 uv run dev-mcp doctor --json
 uv run dev-mcp discover ~/projects --register --json
@@ -41,7 +41,7 @@ See [configuration](docs/configuration.md), [commands and tools](docs/commands.m
 Install the repository's Git pre-commit hook once per checkout:
 
 ```sh
-uv sync
+uv sync --locked
 uv run pre-commit install
 ```
 
@@ -50,7 +50,9 @@ The hook runs `uv run ruff check --fix --force-exclude` on staged Python files. 
 Run the hook manually across tracked files with `uv run pre-commit run --all-files`.
 
 ```sh
+uv lock --check
 uv run ruff check .
+uv run ruff format --check .
 # Format changes with: uv run ruff format .
 uv run pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp
 uv build

@@ -31,10 +31,12 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           enable-cache: false
-      - run: uv sync --python ${{ matrix.python }}
-      - run: uv run ruff check .
-      - run: uv run dev-mcp --help
-      - run: uv run pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+      - run: uv sync --locked --python ${{ matrix.python }}
+      - run: uv lock --check
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked dev-mcp --help
+      - run: uv run --locked pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json
       - run: uv build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
