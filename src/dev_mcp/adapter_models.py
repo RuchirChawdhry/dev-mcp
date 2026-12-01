@@ -121,3 +121,16 @@ class Component(SourceLocation):
 
 class ComponentInventory(AdapterResult):
     components: list[Component] = Field(default_factory=list)
+
+
+class Page(Model):
+    id: str | None = None
+    label: str
+    route: str | None = None
+    source: str | None = None
+    registry: str | None = None
+    line: int = 1
+
+
+class PageInventory(AdapterResult):
+    pages: list[Page] = Field(default_factory=list)

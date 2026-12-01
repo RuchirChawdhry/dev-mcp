@@ -4,7 +4,7 @@ import posixpath
 import re
 from pathlib import PurePosixPath
 
-from ..adapter_models import AdapterCapability, Component, ComponentInventory, ComponentProp, Usage, UsageInventory
+from ..adapter_models import AdapterCapability, Component, ComponentInventory, ComponentProp, Page, PageInventory, Usage, UsageInventory
 from ..models import Project
 from .common import MAX_ITEMS, sources
 
@@ -100,4 +100,45 @@ def component_usage(project: Project, component: str, limit: int = 50) -> UsageI
             result.usages.append(Usage(path=path, line=source.count("\n", 0, match.start()) + 1,
                 kind="import" if direct else "barrel-candidate", detail=specifier))
     result.warnings.append("Static import candidates; no TypeScript module resolution or runtime usage guarantee.")
+    return result
+
+
+def list_pages(project: Project, limit: int = 100) -> PageInventory:
+    if not 1 <= limit <= MAX_ITEMS:
+        raise ValueError("limit must be 1–200")
+    texts, warnings, truncated = sources(project, {"svelte", "typescript", "javascript"})
+    result = PageInventory(project_id=project.id, warnings=warnings, truncated=truncated)
+    registered = set()
+    for path, content in sorted(texts.items()):
+        if PurePosixPath(path).stem not in {"navigation", "routes", "pages"} or path.endswith(".svelte"):
+            continue
+        for block in re.finditer(r"\{[^{}]{1,2500}\}", content, re.S):
+            values = {match[1]: match[2] for match in re.finditer(
+                r"\b(id|label|route|component)\s*:\s*['\x22]([^'\x22\n]+)['\x22]", block[0])}
+            if not {"id", "label"} <= values.keys():
+                continue
+            component = values.get("component")
+            source = None
+            if component:
+                candidates = [p for p in texts if p.endswith(".svelte") and (p == component or p.endswith("/" + component))]
+                if len(candidates) == 1:
+                    source = candidates[0]
+                    registered.add(source)
+            result.pages.append(Page(id=values["id"], label=values["label"], route=values.get("route"),
+                                     source=source, registry=path, line=content.count("\n", 0, block.start()) + 1))
+            if len(result.pages) >= limit:
+                result.truncated = True
+                return result
+    for path in sorted(texts):
+        if not path.endswith(".svelte") or category(path) != "page" or path in registered:
+            continue
+        parts = PurePosixPath(path).parts
+        route = None
+        if "routes" in parts and parts[-1] == "+page.svelte":
+            route = "/" + "/".join(part for part in parts[parts.index("routes")+1:-1] if not part.startswith("("))
+        result.pages.append(Page(label=PurePosixPath(path).stem, source=path, route=route))
+        if len(result.pages) >= limit:
+            result.truncated = True
+            break
+    result.warnings.append("Literal navigation objects and conventional page files; dynamic registrations omitted.")
     return result
