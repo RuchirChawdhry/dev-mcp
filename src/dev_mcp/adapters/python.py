@@ -1,0 +1,39 @@
+"""Static Python package, module and import inspection."""
+
+import ast
+from pathlib import PurePosixPath
+
+from ..adapter_models import AdapterCapability, ImportInventory, ImportReference, PythonInventory, PythonModule
+from ..models import Project
+from .common import MAX_ITEMS, python_trees
+
+
+def module_name(path: str) -> tuple[str, bool]:
+    parts = list(PurePosixPath(path).with_suffix("").parts)
+    if parts[0] == "src" and len(parts) > 1:
+        parts.pop(0)
+    package = parts[-1] == "__init__"
+    if package:
+        parts.pop()
+    return ".".join(parts), package
+
+
+class PythonAdapter:
+    def capability(self, project: Project) -> AdapterCapability | None:
+        if "python" not in project.stacks and not (project.root / "app").is_dir():
+            return None
+        return AdapterCapability(name="python", operations=["list_modules", "list_imports"],
+                                 evidence=["Python project manifests or app directory"])
+
+
+def list_modules(project: Project, query: str = "", limit: int = 100) -> PythonInventory:
+    if not 1 <= limit <= MAX_ITEMS:
+        raise ValueError("limit must be 1–200")
+    trees, warnings, truncated = python_trees(project)
+    modules = []
+    for path in sorted(trees):
+        name, package = module_name(path)
+        if query.casefold() in name.casefold():
+            modules.append(PythonModule(name=name, path=path, package=package))
+    return PythonInventory(project_id=project.id, modules=modules[:limit], warnings=warnings,
+                           truncated=truncated or len(modules) > limit)
