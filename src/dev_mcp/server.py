@@ -29,7 +29,7 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         instructions=(
             "Agent-first development intelligence. Use list_projects or a project path, "
             "then project_context and agent_instructions. Use compact_context for bounded live state. "
-            "Use search_code and search_symbols before broad reads; references are lexical. "
+            "Use search_code and search_symbols before broad reads; references prefer AST with lexical fallback. "
             "Use list_tasks then run_tasks in explicitly trusted projects and inspect test_results. "
             "For operations not exposed here, use dev-mcp --help in the terminal. "
             "For setup use dev-mcp install CLIENT; never modify Dev MCP during application work."
@@ -87,7 +87,7 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
     async def find_references(
         project: str, identifier: str, limit: int = 50, refresh_index: bool = True
     ) -> ReferenceSearch:
-        """Return lexical identifier matches with line locations."""
+        """Return AST identifier occurrences with lexical fallback and line locations."""
         return await asyncio.to_thread(
             service.find_references, project, identifier, limit, refresh_index
         )

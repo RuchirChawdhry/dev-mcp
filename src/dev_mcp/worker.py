@@ -161,6 +161,10 @@ def publish(store, job, state, detail="", result=None):
             )
             payload = {key: result.get(key, [])[:4000] for key in
                        ("references", "imports", "diagnostics", "calls")}
+            db.execute("DELETE FROM ast_refs WHERE file_id=?", (job["file_id"],))
+            db.executemany("INSERT OR IGNORE INTO ast_refs VALUES(?,?,?,?)",
+                [(job["file_id"], str(ref["name"])[:200], int(ref["line"]), str(ref.get("kind", "identifier"))[:50])
+                 for ref in payload["references"] if ref.get("name") and 0 < int(ref["line"])])
             db.execute("INSERT OR REPLACE INTO analysis_details VALUES(?,?,?,?)",
                        (job["file_id"], job["digest"], result["engine"], json.dumps(payload)))
         db.execute("UPDATE analysis_jobs SET state=?,detail=?,updated_at=? WHERE file_id=?",

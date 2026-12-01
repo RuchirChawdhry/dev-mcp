@@ -148,7 +148,7 @@ func writeSource(tx *sql.Tx,id string,s source)error{
  var fileID int64
  err:=tx.QueryRow("INSERT INTO files(project_id,path,mtime_ns,size,digest,language) VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,path) DO UPDATE SET mtime_ns=excluded.mtime_ns,size=excluded.size,digest=excluded.digest,language=excluded.language RETURNING id",id,s.Path,s.Mtime,s.Size,s.Digest,s.Language).Scan(&fileID)
  if err!=nil{return err}
- for _,table:=range []string{"chunks","symbols","analysis_details","analysis_jobs"}{
+ for _,table:=range []string{"chunks","symbols","ast_refs","analysis_details","analysis_jobs"}{
   if _,err=tx.Exec("DELETE FROM "+table+" WHERE file_id=?",fileID);err!=nil{return err}
  }
  lines:=strings.Split(strings.ReplaceAll(s.Text,"\r\n","\n"),"\n")

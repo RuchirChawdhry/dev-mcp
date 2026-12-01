@@ -388,9 +388,9 @@ class DevelopmentService:
     def find_references(
         self, project: str, identifier: str, limit: int = 50, refresh_index: bool = True
     ) -> ReferenceSearch:
-        """Find exact lexical identifier occurrences, not a compiler-resolved call graph."""
+        """Find AST identifier occurrences with lexical fallback; not a compiler-resolved call graph."""
         resolved, warnings = self._search_project(project, refresh_index)
-        result = references(self.index, resolved.id, identifier, limit)
+        result = references(self.index, resolved.id, identifier, limit, prefer_ast=True)
         result.warnings.extend(warnings)
         return result
 

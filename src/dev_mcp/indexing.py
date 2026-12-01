@@ -226,6 +226,7 @@ def read_source(project: Project, candidate: Candidate) -> tuple[str, str]:
 def replace_content(db, file_id: int, text: str, path: str, language: str) -> None:
     db.execute("DELETE FROM chunks WHERE file_id=?", (file_id,))
     db.execute("DELETE FROM symbols WHERE file_id=?", (file_id,))
+    db.execute("DELETE FROM ast_refs WHERE file_id=?", (file_id,))
     db.execute("DELETE FROM analysis_details WHERE file_id=?", (file_id,))
     db.execute("DELETE FROM analysis_jobs WHERE file_id=?", (file_id,))
     db.executemany(

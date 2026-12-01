@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS analysis_details (
     file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
     digest TEXT NOT NULL, engine TEXT NOT NULL, payload TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ast_refs (
+    file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    name TEXT NOT NULL, line INTEGER NOT NULL, kind TEXT NOT NULL,
+    PRIMARY KEY(file_id,name,line,kind)
+);
+CREATE INDEX IF NOT EXISTS ast_ref_name ON ast_refs(name,file_id);
+CREATE TABLE IF NOT EXISTS project_analysis (
+    project_id TEXT PRIMARY KEY REFERENCES indexed_projects(project_id) ON DELETE CASCADE,
+    digest TEXT NOT NULL, state TEXT NOT NULL, updated_at REAL NOT NULL,
+    payload TEXT NOT NULL DEFAULT '{}', detail TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS service_state (
     name TEXT PRIMARY KEY, heartbeat REAL NOT NULL, detail TEXT NOT NULL
 );
