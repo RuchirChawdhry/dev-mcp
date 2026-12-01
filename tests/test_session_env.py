@@ -40,7 +40,10 @@ def test_missing_variables_recovered_without_mutating_parent(runtime):
 
 
 def test_preserve_forwarded_variables(runtime):
-    supplied = {"XDG_RUNTIME_DIR": "/custom/runtime", "DBUS_SESSION_BUS_ADDRESS": "unix:abstract=custom"}
+    supplied = {
+        "XDG_RUNTIME_DIR": "/custom/runtime",
+        "DBUS_SESSION_BUS_ADDRESS": "unix:abstract=custom",
+    }
     assert session_env.session_environment(supplied) == supplied
 
 
@@ -76,9 +79,17 @@ def test_runner_environment_retains_explicit_values(runtime, monkeypatch):
 @contextmanager
 def isolated_bus(directory):
     with subprocess.Popen(
-        ["dbus-daemon", "--session", "--nofork", "--nopidfile",
-         "--address=unix:path=" + str(directory / "bus"), "--print-address=1"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        [
+            "dbus-daemon",
+            "--session",
+            "--nofork",
+            "--nopidfile",
+            "--address=unix:path=" + str(directory / "bus"),
+            "--print-address=1",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     ) as daemon:
         try:
             import select

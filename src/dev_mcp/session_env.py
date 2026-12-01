@@ -12,9 +12,13 @@ from .models import Diagnostic
 def owned_runtime(path: Path, uid: int) -> bool:
     try:
         info = path.lstat()
-        return (path.is_absolute() and path.resolve() == path
-                and stat.S_ISDIR(info.st_mode) and info.st_uid == uid
-                and stat.S_IMODE(info.st_mode) == 0o700)
+        return (
+            path.is_absolute()
+            and path.resolve() == path
+            and stat.S_ISDIR(info.st_mode)
+            and info.st_uid == uid
+            and stat.S_IMODE(info.st_mode) == 0o700
+        )
     except (OSError, RuntimeError, ValueError):
         return False
 
@@ -61,8 +65,14 @@ def session_diagnostics() -> list[Diagnostic]:
         if os.environ.get(name):
             status, detail = "ok", "Inherited from MCP launcher; connectivity not verified"
         elif effective.get(name):
-            status, detail = "ok", "Recovered from the current user's owned runtime directory for task subprocesses; connectivity not verified"
+            status, detail = (
+                "ok",
+                "Recovered from the current user's owned runtime directory for task subprocesses; connectivity not verified",
+            )
         else:
-            status, detail = "warning", "Unavailable; forward this variable from the active user session in the MCP client configuration"
+            status, detail = (
+                "warning",
+                "Unavailable; forward this variable from the active user session in the MCP client configuration",
+            )
         checks.append(Diagnostic(name=name, status=status, detail=detail))
     return checks
