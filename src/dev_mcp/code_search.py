@@ -4,6 +4,7 @@ import re
 
 from .index_models import CodeHit, CodeSearch
 from .index_store import IndexStore
+from .registry import Registry
 
 MAX_LIMIT = 100
 
@@ -44,4 +45,20 @@ def code_search(store: IndexStore, project_ids: list[str], query: str, limit: in
                 language=row["language"], line=row["line"],
                 end_line=row["line"] + max(0, len(row["text"].splitlines()) - 1),
                 score=row["score"], snippet=row["excerpt"][:600]))
+    return result
+
+
+def cross_project_search(store: IndexStore, registry: Registry, query: str, limit: int = 20) -> CodeSearch:
+    # Registration is the explicit cross-project search boundary. No implicit workspace scan.
+    registered = registry.list()
+    indexed = store.indexed_ids()
+    ids = [project.id for project in registered if project.id in indexed]
+    omitted = len(registered) - len(ids)
+    result = code_search(store, ids[:500], query, limit)
+    result.warnings.append("Cross-project results are saved snapshots; refresh individual projects before relying on them.")
+    if omitted:
+        result.warnings.append(f"{omitted} registered projects have no index")
+    if len(ids) > 500:
+        result.warnings.append("Cross-project search limited to 500 projects")
+        result.truncated = True
     return result
