@@ -11,15 +11,16 @@ def test_recursive_taskfile_includes(service, make_project, monkeypatch):
         "  hidden: {taskfile: ./tasks/flat.yml, internal: true}\n"
         "  absent: {taskfile: ./missing.yml, optional: true}\n"
         "  remote: https://example.invalid/Taskfile.yml\n"
-        "tasks:\n  check: {}\n", encoding="utf-8"
+        "tasks:\n  check: {}\n",
+        encoding="utf-8",
     )
     (sub / "ui.yml").write_text(
         "version: '3'\nincludes:\n  nested: ./nested.yml\n"
-        "tasks:\n  build: {aliases: [compile], desc: Build UI}\n", encoding="utf-8"
+        "tasks:\n  build: {aliases: [compile], desc: Build UI}\n",
+        encoding="utf-8",
     )
     (sub / "nested.yml").write_text(
-        "version: '3'\nincludes:\n  cycle: ./ui.yml\n"
-        "tasks:\n  test: {}\n", encoding="utf-8"
+        "version: '3'\nincludes:\n  cycle: ./ui.yml\ntasks:\n  test: {}\n", encoding="utf-8"
     )
     (sub / "flat.yml").write_text("version: '3'\ntasks:\n  lint: {}\n", encoding="utf-8")
 
@@ -46,7 +47,8 @@ def test_workspace_boundary_and_conflicts(service, make_project, tmp_path):
     (root / "sub.yml").write_text("tasks:\n  check: {}\n", encoding="utf-8")
     (root / "Taskfile.yml").write_text(
         "includes:\n  external: ../outside.yml\n  flat: {taskfile: sub.yml, flatten: true}\n"
-        "tasks:\n  check: {}\n", encoding="utf-8"
+        "tasks:\n  check: {}\n",
+        encoding="utf-8",
     )
     result = service.list_tasks(str(root))
     assert result.tasks == []
@@ -59,7 +61,8 @@ def test_capability_provenance_and_ambiguity(service, make_project):
     (root / "sub.yml").write_text("tasks:\n  build: {}\n  lint: {}\n", encoding="utf-8")
     (root / "Taskfile.yml").write_text(
         "includes:\n  ui: sub.yml\n  api: sub.yml\n"
-        "tasks:\n  verify: {}\n  format-code: {aliases: [fmt]}\n", encoding="utf-8"
+        "tasks:\n  verify: {}\n  format-code: {aliases: [fmt]}\n",
+        encoding="utf-8",
     )
     (root / ".dev-mcp.yml").write_text("tasks:\n  build: ui:build\n", encoding="utf-8")
     result = service.project_capabilities(str(root))

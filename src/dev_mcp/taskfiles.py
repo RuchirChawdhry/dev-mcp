@@ -5,7 +5,16 @@ from pathlib import Path
 from .config import read_yaml
 from .models import Project, TaskInfo, TaskInventory
 
-TASKFILES = ("Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml", "Taskfile.dist.yml", "Taskfile.dist.yaml", "taskfile.dist.yml", "taskfile.dist.yaml")
+TASKFILES = (
+    "Taskfile.yml",
+    "Taskfile.yaml",
+    "taskfile.yml",
+    "taskfile.yaml",
+    "Taskfile.dist.yml",
+    "Taskfile.dist.yaml",
+    "taskfile.dist.yml",
+    "taskfile.dist.yaml",
+)
 MAX_FILES = 128
 MAX_DEPTH = 16
 MAX_TASKS = 2000
@@ -34,8 +43,13 @@ def list_tasks(project: Project) -> TaskInventory:
     found: dict[str, TaskInfo] = {}
     files = 0
 
-    def walk(path: Path, namespace: str, chain: tuple[Path, ...], internal: bool = False,
-             aliases: tuple[str, ...] = ()) -> None:
+    def walk(
+        path: Path,
+        namespace: str,
+        chain: tuple[Path, ...],
+        internal: bool = False,
+        aliases: tuple[str, ...] = (),
+    ) -> None:
         nonlocal files
         path = path.resolve()
         if not path.is_relative_to(root):
@@ -87,13 +101,24 @@ def list_tasks(project: Project) -> TaskInventory:
                     inventory.warnings.append(f"{source}: missing include {key}")
                 continue
             flatten = options.get("flatten") is True
-            names = [item for item in options.get("aliases", []) or [] if isinstance(item, str)] if isinstance(options.get("aliases", []), list) else []
+            names = (
+                [item for item in options.get("aliases", []) or [] if isinstance(item, str)]
+                if isinstance(options.get("aliases", []), list)
+                else []
+            )
             child_aliases = tuple(prefix + key + ":" for prefix in aliases)
-            child_aliases += tuple(prefix + alias + ":" for prefix in (namespace, *aliases) for alias in names)
+            child_aliases += tuple(
+                prefix + alias + ":" for prefix in (namespace, *aliases) for alias in names
+            )
             if flatten:
                 child_aliases = aliases
-            walk(child, namespace if flatten else child_namespace, (*chain, path),
-                 internal or options.get("internal") is True, child_aliases)
+            walk(
+                child,
+                namespace if flatten else child_namespace,
+                (*chain, path),
+                internal or options.get("internal") is True,
+                child_aliases,
+            )
         tasks = data.get("tasks", {}) or {}
         if not isinstance(tasks, dict):
             inventory.warnings.append(f"{source}: invalid tasks")
@@ -109,17 +134,27 @@ def list_tasks(project: Project) -> TaskInventory:
             metadata = declaration if isinstance(declaration, dict) else {}
             description = metadata.get("desc", "")
             local_aliases = metadata.get("aliases", []) or []
-            local_aliases = [a for a in local_aliases if isinstance(a, str) and static_path(a)] if isinstance(local_aliases, list) else []
+            local_aliases = (
+                [a for a in local_aliases if isinstance(a, str) and static_path(a)]
+                if isinstance(local_aliases, list)
+                else []
+            )
             qualified = namespace + name
             task_aliases = [namespace + alias for alias in local_aliases]
-            task_aliases.extend(prefix + item for prefix in aliases for item in (name, *local_aliases))
+            task_aliases.extend(
+                prefix + item for prefix in aliases for item in (name, *local_aliases)
+            )
             if qualified in found:
                 inventory.warnings.append(f"Conflicting task declaration: {qualified}; omitted")
                 conflicts.add(qualified)
-            found[qualified] = TaskInfo(name=qualified, source=source,
+            found[qualified] = TaskInfo(
+                name=qualified,
+                source=source,
                 description=description if isinstance(description, str) else "",
                 internal=internal or metadata.get("internal") is True,
-                aliases=sorted(set(task_aliases)))
+                aliases=sorted(set(task_aliases)),
+            )
+
     conflicts: set[str] = set()
     walk(entry, "", ())
     inventory.tasks = [found[key] for key in sorted(found) if key not in conflicts]

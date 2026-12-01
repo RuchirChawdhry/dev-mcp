@@ -9,7 +9,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.skipif(not shutil.which("git") or not shutil.which("uv"), reason="Git or uv unavailable")
+@pytest.mark.skipif(
+    not shutil.which("git") or not shutil.which("uv"), reason="Git or uv unavailable"
+)
 def test_ruff_precommit_fixes_and_blocks(tmp_path):
     def git(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
@@ -23,7 +25,11 @@ def test_ruff_precommit_fixes_and_blocks(tmp_path):
     def hook():
         return subprocess.run(
             [sys.executable, "-m", "pre_commit", "run", "ruff-fix", "--files", "sample.py"],
-            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60,
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
 
     sample = tmp_path / "sample.py"

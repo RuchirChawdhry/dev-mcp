@@ -52,18 +52,32 @@ def capabilities(project: Project) -> Capabilities:
                 warnings.append(f"Ambiguous operation {operation}: {', '.join(sorted(matches))}")
         if selected is not None:
             operations[operation] = selected
-            evidence[operation] = CapabilityEvidence(task=selected, source=public[selected].source, inferred_by=origin)
+            evidence[operation] = CapabilityEvidence(
+                task=selected, source=public[selected].source, inferred_by=origin
+            )
     for operation, task in config.tasks.items():
-        target = task if task in public else (aliases[task][0] if len(aliases.get(task, [])) == 1 else None)
+        target = (
+            task
+            if task in public
+            else (aliases[task][0] if len(aliases.get(task, [])) == 1 else None)
+        )
         if target:
             operations[operation] = target
-            evidence[operation] = CapabilityEvidence(task=target, source=public[target].source, inferred_by="configured")
+            evidence[operation] = CapabilityEvidence(
+                task=target, source=public[target].source, inferred_by="configured"
+            )
         else:
             operations.pop(operation, None)
             evidence.pop(operation, None)
             warnings.append(f"Configured task not discovered: {operation} -> {task}")
-    return Capabilities(project_id=project.id, operations=operations, evidence=evidence,
-        git=project.git is not None, stacks=project.stacks, warnings=warnings)
+    return Capabilities(
+        project_id=project.id,
+        operations=operations,
+        evidence=evidence,
+        git=project.git is not None,
+        stacks=project.stacks,
+        warnings=warnings,
+    )
 
 
 def structure(project: Project, max_depth: int = 2, limit: int = 100) -> Structure:
@@ -82,7 +96,8 @@ def structure(project: Project, max_depth: int = 2, limit: int = 100) -> Structu
                 return Structure(project_id=project.id, paths=paths, truncated=True)
             paths.append(path.relative_to(project.root).as_posix() + ("/" if path.is_dir() else ""))
             if (
-                path.is_dir() and depth < max_depth
+                path.is_dir()
+                and depth < max_depth
                 and not getattr(path, "is_junction", lambda: False)()
             ):
                 queue.append((path, depth + 1))
@@ -91,20 +106,37 @@ def structure(project: Project, max_depth: int = 2, limit: int = 100) -> Structu
 
 def git_status(project: Project) -> GitStatus:
     if project.git is None or not shutil.which("git"):
-        return GitStatus(project_id=project.id, available=False, detail="No Git checkout or Git executable")
+        return GitStatus(
+            project_id=project.id, available=False, detail="No Git checkout or Git executable"
+        )
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
     try:
         proc = subprocess.run(
-            ["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
-             "status", "--porcelain=v1", "-z", "--branch", "--ignore-submodules=all"],
-            cwd=project.root, capture_output=True, timeout=15, check=False, env=env,
+            [
+                "git",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.untrackedCache=false",
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--branch",
+                "--ignore-submodules=all",
+            ],
+            cwd=project.root,
+            capture_output=True,
+            timeout=15,
+            check=False,
+            env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return GitStatus(project_id=project.id, available=False, detail=str(exc))
     if proc.returncode:
         return GitStatus(
-            project_id=project.id, available=False,
+            project_id=project.id,
+            available=False,
             detail=proc.stderr.decode("utf-8", errors="replace").strip()[:1000],
         )
     records = iter(proc.stdout.decode("utf-8", errors="replace").split("\0"))
@@ -117,7 +149,9 @@ def git_status(project: Project) -> GitStatus:
         changes.append(
             GitChange(path=record[3:], staged=record[0], unstaged=record[1], original_path=original)
         )
-    return GitStatus(project_id=project.id, branch=branch, changes=changes[:500], total=len(changes))
+    return GitStatus(
+        project_id=project.id, branch=branch, changes=changes[:500], total=len(changes)
+    )
 
 
 def executable_path(name: str) -> Path | None:

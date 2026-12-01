@@ -17,9 +17,18 @@ def test_mcp_shared_services(service, make_project):
         async with Client(create_server(service)) as client:
             tools = await client.list_tools()
             assert {tool.name for tool in tools} == {
-                "discover_projects", "list_projects", "register_project", "unregister_project",
-                "add_workspace", "project_context", "project_capabilities", "project_structure",
-                "list_tasks", "git_status", "doctor", "context_summary",
+                "discover_projects",
+                "list_projects",
+                "register_project",
+                "unregister_project",
+                "add_workspace",
+                "project_context",
+                "project_capabilities",
+                "project_structure",
+                "list_tasks",
+                "git_status",
+                "doctor",
+                "context_summary",
             }
             result = await client.call_tool("project_context", {"project": str(root)})
             assert expected.id in str(result)
@@ -43,9 +52,7 @@ def test_standalone_stdio_transport(service, make_project):
                 await session.initialize()
                 listed = await session.list_tools()
                 assert "project_context" in {tool.name for tool in listed.tools}
-                response = await session.call_tool(
-                    "project_context", {"project": registered.id}
-                )
+                response = await session.call_tool("project_context", {"project": registered.id})
                 assert not response.isError
                 assert registered.id in str(response)
                 assert registered.name in str(response)
