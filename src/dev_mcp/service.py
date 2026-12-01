@@ -771,7 +771,7 @@ class DevelopmentService:
                 f"Copier: {copier.source_display(resolved.template_source)} @ {resolved.template_version}"
             )
             lines.append(
-                "Use dev-mcp copier origin, copier answers and copier status before changing template features. "
+                "Use dev-mcp copier origin, dev-mcp copier answers and dev-mcp copier status before changing template features. "
                 + copier.DOCS
                 + "updating/"
             )

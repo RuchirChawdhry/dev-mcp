@@ -38,3 +38,5 @@ jobs:
           git push origin HEAD:refs/heads/feat/v0.9-agent-first-cli
       - name: Focused regression tests
         run: uv run --locked pytest tests/test_mcp.py tests/test_agent.py tests/test_execution.py tests/test_adapters.py tests/test_copier.py tests/test_session_env.py tests/test_client_config.py -W error::DeprecationWarning -q -rs
+
+# Recheck updated Copier CLI context hint.

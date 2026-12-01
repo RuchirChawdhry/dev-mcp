@@ -135,7 +135,7 @@ def test_real_generated_project_inspection(service, copier_fixture):
         row.scope == "template" and row.path == "template/AGENTS.md" for row in docs.documents
     )
     assert any(row.scope == "project" and row.path == "AGENTS.md" for row in docs.documents)
-    assert "template_answers" in service.context_summary(project).summary
+    assert "dev-mcp copier answers" in service.context_summary(project).summary
 
 
 def test_customization_and_read_only_plans(service, copier_fixture, tmp_path):
