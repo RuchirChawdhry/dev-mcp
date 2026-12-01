@@ -38,6 +38,17 @@ See [configuration](docs/configuration.md), [commands and tools](docs/commands.m
 
 ## Development
 
+Install the repository's Git pre-commit hook once per checkout:
+
+```sh
+uv sync
+uv run pre-commit install
+```
+
+The hook runs `uv run ruff check --fix --force-exclude` on staged Python files. If Ruff changes files, review and stage the fixes, then retry the commit. Unfixable lint errors block commits. CI still runs non-mutating lint checks.
+
+Run the hook manually across tracked files with `uv run pre-commit run --all-files`.
+
 ```sh
 uv run ruff check .
 # Format changes with: uv run ruff format .
