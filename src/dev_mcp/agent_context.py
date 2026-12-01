@@ -1,9 +1,10 @@
 """Read project-scoped instructions, without evaluating imports or code."""
 
 import hashlib
+import re
 from pathlib import Path
 
-from .agent_models import ContextSection, InstructionFile, Instructions
+from .agent_models import ContextSection, DocumentReference, Documentation, InstructionFile, Instructions
 from .models import Project
 from .adapters.copier import source_display
 
@@ -69,3 +70,40 @@ def onboarding_sections(project: Project, summary: str, instructions: Instructio
         sections.append(ContextSection(name="instruction_paths", text="Applicable instructions (root to target; read before editing): " +
             ", ".join(item.path for item in instructions.files)))
     return sections
+
+
+LINK = re.compile(r"https?://[^\s<>\x22')\]]+")
+
+
+def documentation(project: Project, instructions: Instructions) -> Documentation:
+    result = Documentation(project_id=project.id)
+    seen = set()
+    def add(value, kind, source):
+        if value in seen or len(result.references) >= 80:
+            return
+        seen.add(value)
+        result.references.append(DocumentReference(path=value, kind=kind, source=source))
+    for name in ("README.md", "llms.txt", "llms-full.txt", "docs/README.md", "docs/development-mcp.md"):
+        path = project.root / name
+        if path.is_file() and path.resolve() == path:
+            add(name, "local", "convention")
+    for item in instructions.files:
+        add(item.path, "local", "instruction")
+        for url in LINK.findall(item.text):
+            safe = source_display(url.rstrip(".,;"))
+            if safe and safe.startswith(("http://", "https://")):
+                add(safe, "url", item.path)
+    for value in project.documentation:
+        if value.startswith(("https://", "http://")):
+            safe = source_display(value)
+            if safe:
+                add(safe, "url", ".dev-mcp.yml")
+        else:
+            path = (project.root / value).resolve()
+            if path.is_relative_to(project.root) and path.is_file():
+                add(path.relative_to(project.root).as_posix(), "local", ".dev-mcp.yml")
+    if project.template_source:
+        add("https://copier.readthedocs.io/en/stable/generating/", "url", "Copier")
+        add("https://copier.readthedocs.io/en/stable/updating/", "url", "Copier")
+    result.truncated = len(result.references) >= 80
+    return result
