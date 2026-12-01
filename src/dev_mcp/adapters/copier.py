@@ -687,3 +687,50 @@ def plan_generation(project: Project, destination: str, template: str | None = N
                     "Run the proposed command yourself after review.", "Review generated files and answers; run the project's setup and verification commands."]
     result.warnings.append("Plan only. No Copier command, template task, migration, render or file write was performed.")
     return result
+
+
+def plan_update(project: Project, template: str | None = None, ref: str | None = None) -> CopierPlan:
+    origin = provenance(project, template)
+    versions = template_status(project, template)
+    chosen = ref or versions.latest_local_stable
+    result = CopierPlan(project_id=project.id, operation="update", template=origin.local_template,
+        destination=str(project.root), cwd=str(project.root), target_ref=chosen)
+    result.warnings.extend(versions.warnings)
+    if origin.kind != "generated" or not origin.source or not origin.recorded_ref:
+        result.checks.append(CompatibilityCheck(name="provenance", status="error", detail="Recorded source and revision are required"))
+    if not versions.recorded_commit:
+        result.checks.append(CompatibilityCheck(name="baseline", status="error", detail="Recorded baseline unavailable locally"))
+    if not chosen:
+        result.checks.append(CompatibilityCheck(name="target", status="error", detail="No local stable release selected"))
+    if not ref and versions.update != "available":
+        result.checks.append(CompatibilityCheck(name="update", status="error",
+            detail="No confirmed newer local stable release; select a target explicitly for review"))
+    if chosen:
+        doctor = template_doctor(project, template, chosen)
+        result.checks.extend(doctor.checks)
+        if origin.local_template and not revision(Path(origin.local_template), chosen):
+            result.checks.append(CompatibilityCheck(name="target", status="error", detail="Target revision unavailable locally"))
+        current = parsed_version(versions.recorded_version)
+        target_version = parsed_version(chosen)
+        if current is not None and target_version is not None and target_version < current:
+            result.checks.append(CompatibilityCheck(name="target_version", status="error", detail="Downgrades are not supported by this plan"))
+        info = questions(project, template, chosen)
+        result.questions = [row.name for row in info.questions if not row.answered]
+        result.required_questions = [row.name for row in info.questions if not row.answered and not row.has_default and not row.conditional]
+        result.warnings.extend(info.warnings)
+    if project.git is None:
+        result.checks.append(CompatibilityCheck(name="git", status="error", detail="Copier update requires a Git project"))
+    status = git(project.root, "status", "--porcelain=v1", "--untracked-files=normal", required=False) if project.git else None
+    if status != b"":
+        result.checks.append(CompatibilityCheck(name="clean_worktree", status="error", detail="Commit local changes before updating; unable to confirm a clean worktree"))
+    result.ready_for_review = not any(row.status == "error" for row in result.checks)
+    if result.ready_for_review:
+        result.argv = ["copier", "update", "--vcs-ref", chosen]
+        if origin.answers_file and origin.answers_file != ".copier-answers.yml":
+            result.argv.extend(["--answers-file", origin.answers_file])
+        result.argv.append(str(project.root))
+    result.steps = ["Verify the selected local checkout matches the recorded source and that the target tag is available to Copier.",
+        "Commit local changes and retain the recorded answers file.", "Inspect the target template's changes, tasks and migrations.",
+        "Review new questions and run the proposed update yourself.", "Resolve conflicts, inspect lockfile changes and run project verification."]
+    result.warnings.append("Plan only. Copier update uses recorded provenance and may fetch the source when you run it; no commands were executed.")
+    return result
