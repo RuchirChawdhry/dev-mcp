@@ -58,3 +58,23 @@ class Entrypoint(SourceLocation):
 
 class EntrypointInventory(AdapterResult):
     entrypoints: list[Entrypoint] = Field(default_factory=list)
+
+
+class Endpoint(SourceLocation):
+    method: str
+    path_template: str
+    handler: str
+    module: str
+    mounted: bool
+    router: str
+    parameters: list[str] = Field(default_factory=list)
+
+
+class EndpointInventory(AdapterResult):
+    endpoints: list[Endpoint] = Field(default_factory=list)
+
+
+class EndpointDetail(AdapterResult):
+    endpoint: Endpoint
+    operation: dict | None = None
+    schemas: dict = Field(default_factory=dict)
