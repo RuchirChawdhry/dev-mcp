@@ -1,9 +1,19 @@
 """Package discovery dispatch. Managers are optional, not installed automatically."""
 
-import shutil
-
 from ..package_models import Ecosystem, Operation, PackageResult
-from .package_common import unsupported, validate
+from .package_common import executable_path, unsupported, validate
+from .package_python import python_package
+from .package_npm import npm_package
+from .package_apt import apt_package
+from .package_vcpkg import vcpkg_package
+from .package_conan import conan_package
+from .package_pkgconfig import pkgconfig_package
+from .package_winget import winget_package
+from .package_scoop import scoop_package
+from .package_brew import brew_package
+from .package_dotnet import dotnet_package
+from .package_luarocks import luarocks_package
+from .package_go import go_package
 
 MANAGERS = {
     "python": ("uv", "pip"), "npm": ("npm", "pnpm"), "apt": ("apt-cache",),
@@ -14,11 +24,24 @@ MANAGERS = {
 
 
 def available_managers() -> dict[str, list[str]]:
-    return {ecosystem: [name for name in managers if shutil.which(name)]
+    return {ecosystem: [name for name in managers if executable_path(name)]
             for ecosystem, managers in MANAGERS.items()}
 
 
-HANDLERS = {}
+HANDLERS = {
+    "python": python_package,
+    "npm": npm_package,
+    "apt": apt_package,
+    "vcpkg": vcpkg_package,
+    "conan": conan_package,
+    "pkg-config": pkgconfig_package,
+    "winget": winget_package,
+    "scoop": scoop_package,
+    "brew": brew_package,
+    "dotnet": dotnet_package,
+    "luarocks": luarocks_package,
+    "go": go_package,
+}
 
 
 def inspect_package(ecosystem: Ecosystem, operation: Operation, query: str, limit: int = 10) -> PackageResult:

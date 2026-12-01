@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -25,8 +26,17 @@ def validate(query: str, exact: bool = False) -> str:
     return query
 
 
+def executable_path(manager: str) -> str | None:
+    found = shutil.which(manager)
+    if found or manager != "brew":
+        return found
+    candidates = ("/home/linuxbrew/.linuxbrew/bin/brew",) if sys.platform.startswith("linux") else (
+        ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if sys.platform == "darwin" else ())
+    return next((path for path in candidates if Path(path).is_file() and os.access(path, os.X_OK)), None)
+
+
 def run(manager: str, *args: str) -> str:
-    executable = shutil.which(manager)
+    executable = executable_path(manager)
     if not executable:
         raise FileNotFoundError(f"{manager} is not on PATH")
     # Never use a project-controlled working directory or shell interpolation.
