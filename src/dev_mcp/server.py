@@ -19,6 +19,18 @@ from .adapter_models import (
     ServiceInventory,
     UsageInventory,
 )
+from .agent_models import (
+    AgentClient,
+    AgentContext,
+    AgentDiagnostics,
+    AgentTools,
+    Documentation,
+    HookConfiguration,
+    Instructions,
+    Profile,
+    RestoredContext,
+    Snapshot,
+)
 from .copier_models import (
     AnswerInventory,
     CopierPlan,
@@ -39,7 +51,7 @@ from .index_models import (
     SymbolSearch,
     WatchResult,
 )
-from .models import ExecutionResult
+from .models import ExecutionResult, RegistryResult
 from .service import DevelopmentService
 
 
@@ -52,7 +64,8 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
             "project ID or path to inspection tools. Never modify Dev MCP during application work. "
             "Discovery is static. Execution requires explicit user trust in the global configuration. "
             "Use run_tests and test_results for focused verification; report freshness is mtime-based. "
-            "Use search_code and search_symbols before broad source reads. References and related tests are lexical."
+            "Use search_code and search_symbols before broad source reads. References and related tests are lexical. "
+            "Use agent_context for compact onboarding and agent_instructions for applicable project rules."
         ),
     )
     for method in (
@@ -327,5 +340,79 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
     ) -> CopierPlan:
         """Plan a Copier update without running it."""
         return await asyncio.to_thread(service.plan_update, project, template, ref)
+
+    @server.tool
+    async def agent_instructions(project: str, target: str | None = None) -> Instructions:
+        """Locate applicable instruction files."""
+        return await asyncio.to_thread(service.agent_instructions, project, target)
+
+    @server.tool
+    async def agent_docs(project: str, target: str | None = None) -> Documentation:
+        """Discover documentation references."""
+        return await asyncio.to_thread(service.agent_docs, project, target)
+
+    @server.tool
+    async def agent_tools(project: str) -> AgentTools:
+        """Discover relevant development tools."""
+        return await asyncio.to_thread(service.agent_tools, project)
+
+    @server.tool
+    async def agent_context(
+        project: str,
+        profile: Profile = "compact",
+        target: str | None = None,
+        task: str | None = None,
+        query: str | None = None,
+        budget: int = 4000,
+    ) -> AgentContext:
+        """Build budgeted project context."""
+        return await asyncio.to_thread(
+            service.agent_context, project, profile, target, task, query, budget
+        )
+
+    @server.tool
+    async def agent_snapshot(
+        project: str,
+        client: AgentClient,
+        session: str,
+        task: str | None = None,
+        target: str | None = None,
+        completed: list[str] | None = None,
+        next_steps: list[str] | None = None,
+    ) -> Snapshot:
+        """Save an explicit session checkpoint."""
+        return await asyncio.to_thread(
+            service.agent_snapshot, project, client, session, task, target, completed, next_steps
+        )
+
+    @server.tool
+    async def agent_restore(
+        project: str,
+        client: AgentClient,
+        session: str,
+        budget: int = 4000,
+        target: str | None = None,
+    ) -> RestoredContext:
+        """Restore a checkpoint with fresh project state."""
+        return await asyncio.to_thread(
+            service.agent_restore, project, client, session, budget, target
+        )
+
+    @server.tool
+    async def agent_clear_snapshot(
+        project: str, client: AgentClient, session: str
+    ) -> RegistryResult:
+        """Clear a session checkpoint."""
+        return await asyncio.to_thread(service.agent_clear_snapshot, project, client, session)
+
+    @server.tool
+    async def agent_hook_config(client: AgentClient) -> HookConfiguration:
+        """Print a review-only hook configuration."""
+        return await asyncio.to_thread(service.agent_hook_config, client)
+
+    @server.tool
+    async def agent_doctor(project: str) -> AgentDiagnostics:
+        """Inspect agent integration."""
+        return await asyncio.to_thread(service.agent_doctor, project)
 
     return server

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from rich.console import Console
 from rich.pretty import Pretty
 
+from .agent_models import AgentClient, Profile
 from .forge_models import IssueState, RunLimit, RunScope
 from .models import ErrorResult
 from .service import DevelopmentService
@@ -28,6 +29,7 @@ database_app = App(name="database")
 environment_app = App(name="environment")
 forge_app = App(name="forge")
 copier_app = App(name="copier")
+agent_app = App(name="agent")
 for group in (
     projects,
     project_app,
@@ -45,6 +47,7 @@ for group in (
     environment_app,
     forge_app,
     copier_app,
+    agent_app,
 ):
     app.command(group)
 
@@ -511,6 +514,105 @@ def plan_update(
 ):
     """Plan a Copier update without running it."""
     invoke(DevelopmentService.plan_update, json, project, template, ref)
+
+
+@agent_app.command(name="instructions")
+def agent_instructions(project: str, *, target: str | None = None, json: bool = False):
+    """Locate applicable instruction files."""
+    invoke(DevelopmentService.agent_instructions, json, project, target)
+
+
+@agent_app.command(name="docs")
+def agent_docs(project: str, *, target: str | None = None, json: bool = False):
+    """Discover documentation references."""
+    invoke(DevelopmentService.agent_docs, json, project, target)
+
+
+@agent_app.command(name="tools")
+def agent_tools(project: str, *, json: bool = False):
+    """Discover relevant development tools."""
+    invoke(DevelopmentService.agent_tools, json, project)
+
+
+@agent_app.command(name="context")
+def agent_context(
+    project: str,
+    *,
+    profile: Profile = "compact",
+    target: str | None = None,
+    task: str | None = None,
+    query: str | None = None,
+    budget: int = 4000,
+    json: bool = False,
+):
+    """Build budgeted project context."""
+    invoke(DevelopmentService.agent_context, json, project, profile, target, task, query, budget)
+
+
+@agent_app.command(name="snapshot")
+def agent_snapshot(
+    project: str,
+    client: AgentClient,
+    session: str,
+    *,
+    task: str | None = None,
+    target: str | None = None,
+    completed: list[str] | None = None,
+    next_steps: list[str] | None = None,
+    json: bool = False,
+):
+    """Save an explicit session checkpoint."""
+    invoke(
+        DevelopmentService.agent_snapshot,
+        json,
+        project,
+        client,
+        session,
+        task,
+        target,
+        completed,
+        next_steps,
+    )
+
+
+@agent_app.command(name="restore")
+def agent_restore(
+    project: str,
+    client: AgentClient,
+    session: str,
+    *,
+    budget: int = 4000,
+    target: str | None = None,
+    json: bool = False,
+):
+    """Restore a checkpoint with fresh project state."""
+    invoke(DevelopmentService.agent_restore, json, project, client, session, budget, target)
+
+
+@agent_app.command(name="clear")
+def agent_clear_snapshot(project: str, client: AgentClient, session: str, *, json: bool = False):
+    """Clear a session checkpoint."""
+    invoke(DevelopmentService.agent_clear_snapshot, json, project, client, session)
+
+
+@agent_app.command(name="hook-config")
+def agent_hook_config(client: AgentClient, *, json: bool = False):
+    """Print a review-only hook configuration."""
+    invoke(DevelopmentService.agent_hook_config, json, client)
+
+
+@agent_app.command(name="doctor")
+def agent_doctor(project: str, *, json: bool = False):
+    """Inspect agent integration."""
+    invoke(DevelopmentService.agent_doctor, json, project)
+
+
+@agent_app.command(name="hook")
+def agent_hook(client: AgentClient):
+    """Consume a post-compaction hook event on stdin; emit client hook JSON."""
+    from .agent_hooks import run_hook
+
+    run_hook(client, DevelopmentService())
 
 
 def main():

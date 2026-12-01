@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.6.0"`. The package is not yet published to PyPI.
+After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.7.0"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -60,7 +60,7 @@ uv build
 
 The benchmark suite measures synthetic discovery, context lookup, execution, indexing and retrieval, not agentic throughput yet. See [measured baselines](docs/performance.md).
 
-## Scope of v0.6
+## Scope of v0.7
 
 Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. Python, FastAPI, Svelte, SQLite and environment adapters add static framework inspection. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
 
@@ -71,3 +71,7 @@ Use `dev-mcp forge runs`, `dev-mcp forge failures` and `dev-mcp forge issues` fo
 ## Copier intelligence
 
 Inspect recorded template provenance, questions, feature flags, local updates, literal customization candidates and generation/update plans. See [Copier adapter](docs/copier.md). Dev MCP does not execute Copier rendering or update commands.
+
+## Agent onboarding and recovery
+
+Use `dev-mcp agent context . --json` for compact onboarding, `agent instructions` for root-to-target rules, and `agent hook-config codex` or `agent hook-config claude` for review-only post-compaction hooks. See [agent integration](docs/agent.md).

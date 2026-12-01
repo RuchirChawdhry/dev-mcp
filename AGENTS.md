@@ -22,3 +22,5 @@ Dev MCP is standalone developer infrastructure. Every capability must reduce age
 - Use recent_runs, failing_runs and list_issues for concise forge status. Use the native gh or tea CLI for other forge operations; do not add generic forge command wrappers. See docs/forge.md.
 
 - Use template_origin, template_answers, template_features and template_status for Copier-generated projects. Review plan_update before a deliberate native Copier update; never recopy over an existing project or automatically trust template code. Read docs/copier.md.
+
+- Use agent_context for concise onboarding; resolve applicable nested instructions with agent_instructions before edits. Save only explicit task checkpoint notes, not transcripts or secrets. Read docs/agent.md.

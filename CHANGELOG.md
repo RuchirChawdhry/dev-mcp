@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 (unreleased)
+
+- Add project-scoped instruction and documentation discovery, capability-aware context profiles and task-specific lexical candidates.
+- Add conservative context budgets, explicit session-scoped checkpoints and live restoration.
+- Add Codex and Claude Code review-only hook configurations, CLI hook runner and integration diagnostics.
+- Add nine shared CLI/MCP operations, subprocess tests and context benchmarks.
+
 ## 0.6.0 (unreleased)
 
 - Add revision-aware Copier provenance, questions, features and local release detection.
