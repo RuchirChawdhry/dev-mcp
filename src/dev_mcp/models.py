@@ -180,3 +180,33 @@ class TestRunnerInventory(Model):
     task: str | None = None
     runners: list[TestRunner] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class TestFailure(Model):
+    name: str
+    suite: str | None = None
+    file: str | None = None
+    line: int | None = None
+    message: str = ""
+    trace: str = ""
+    status: Literal["failed", "error"] = "failed"
+
+
+class TestReport(Model):
+    path: str
+    format: Literal["ctrf", "junit"]
+    modified_at: float
+    total: int
+    passed: int
+    failed: int
+    skipped: int
+    other: int = 0
+    failures: list[TestFailure] = Field(default_factory=list)
+    freshness: Literal["fresh", "stale", "unknown"] = "unknown"
+    newer_sources: list[str] = Field(default_factory=list)
+
+
+class TestResults(Model):
+    project_id: str
+    reports: list[TestReport] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
