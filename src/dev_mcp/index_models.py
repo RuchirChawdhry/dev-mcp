@@ -34,3 +34,21 @@ class WatchResult(Model):
     refreshes: int
     events: int
     stats: IndexStats
+
+
+class CodeHit(Model):
+    project_id: str
+    path: str
+    language: str
+    line: int
+    end_line: int
+    score: float
+    snippet: str
+
+
+class CodeSearch(Model):
+    query: str
+    project_ids: list[str] = Field(default_factory=list)
+    hits: list[CodeHit] = Field(default_factory=list)
+    truncated: bool = False
+    warnings: list[str] = Field(default_factory=list)

@@ -1,0 +1,47 @@
+"""Bounded lexical retrieval. FTS syntax is never accepted directly from clients."""
+
+import re
+
+from .index_models import CodeHit, CodeSearch
+from .index_store import IndexStore
+
+MAX_LIMIT = 100
+
+
+def validate_limit(limit: int) -> None:
+    if not 1 <= limit <= MAX_LIMIT:
+        raise ValueError("limit must be 1–100")
+
+
+def fts_query(query: str) -> str:
+    if len(query) > 500:
+        raise ValueError("Query exceeds 500 characters")
+    words = re.findall(r"[^\W_]+", query, flags=re.UNICODE)
+    if not words or len(words) > 20:
+        raise ValueError("Query must contain 1–20 searchable terms")
+    return " AND ".join(f'"{word}"' for word in words)
+
+
+def code_search(store: IndexStore, project_ids: list[str], query: str, limit: int = 20) -> CodeSearch:
+    validate_limit(limit)
+    expression = fts_query(query)
+    result = CodeSearch(query=query, project_ids=project_ids)
+    if not project_ids:
+        return result
+    placeholders = ",".join("?" for _ in project_ids)
+    with store.connect() as db:
+        rows = db.execute(
+            f"SELECT f.project_id,f.path,f.language,c.line,c.text,bm25(code_fts) AS score,"
+            f"snippet(code_fts,0,'','',' … ',32) AS excerpt "
+            f"FROM code_fts JOIN chunks c ON c.id=code_fts.rowid "
+            f"JOIN files f ON f.id=c.file_id WHERE code_fts MATCH ? "
+            f"AND f.project_id IN ({placeholders}) ORDER BY score,f.project_id,f.path,c.line LIMIT ?",
+            (expression, *project_ids, limit + 1),
+        ).fetchall()
+        result.truncated = len(rows) > limit
+        for row in rows[:limit]:
+            result.hits.append(CodeHit(project_id=row["project_id"], path=row["path"],
+                language=row["language"], line=row["line"],
+                end_line=row["line"] + max(0, len(row["text"].splitlines()) - 1),
+                score=row["score"], snippet=row["excerpt"][:600]))
+    return result
