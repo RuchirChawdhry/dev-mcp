@@ -9,3 +9,4 @@
 - [Performance baselines](docs/performance.md): measured synthetic discovery and context timings
 - [Execution and verification](docs/execution.md): trust, task execution, cancellation and report intelligence
 - [Code intelligence](docs/indexing.md): incremental indexing, ranked search, symbols and references
+- [Technology adapters](docs/adapters.md): Python, FastAPI, Svelte, SQLite and environment inspection

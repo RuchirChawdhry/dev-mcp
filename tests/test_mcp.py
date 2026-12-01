@@ -47,6 +47,22 @@ def test_mcp_shared_services(service, make_project):
                 "search_symbols",
                 "find_references",
                 "find_related_tests",
+                "list_adapters",
+                "list_modules",
+                "list_imports",
+                "discover_entrypoints",
+                "list_endpoints",
+                "inspect_endpoint",
+                "inspect_openapi",
+                "find_endpoint_consumers",
+                "list_components",
+                "find_component_usage",
+                "list_pages",
+                "discover_databases",
+                "database_schema",
+                "database_status",
+                "dependency_status",
+                "service_status",
             }
             result = await client.call_tool("project_context", {"project": str(root)})
             assert expected.id in str(result)

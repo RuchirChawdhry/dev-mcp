@@ -2,6 +2,25 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from .adapter_models import (
+    AdapterInventory,
+    ComponentInventory,
+    DatabaseInventory,
+    DatabaseSchema,
+    DatabaseStatus,
+    DependencyInventory,
+    EndpointDetail,
+    EndpointInventory,
+    EntrypointInventory,
+    ImportInventory,
+    OpenAPIResult,
+    PageInventory,
+    PythonInventory,
+    ServiceInventory,
+    UsageInventory,
+)
+from .adapters import environment, fastapi, python, sqlite, svelte
+from .adapters.common import inventory
 from .code_search import code_search, cross_project_search, references, related_tests, symbol_search
 from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
 from .discovery import discover, find_root, inspect_project
@@ -305,6 +324,85 @@ class DevelopmentService:
         result = related_tests(self.index, resolved.id, identifier, limit)
         result.warnings.extend(warnings)
         return result
+
+    def list_adapters(self, project: str) -> AdapterInventory:
+        """Discover supported technology adapters and evidence."""
+        return inventory(
+            self.resolve(project),
+            [
+                python.PythonAdapter(),
+                fastapi.FastAPIAdapter(),
+                svelte.SvelteAdapter(),
+                sqlite.SQLiteAdapter(),
+                environment.EnvironmentAdapter(),
+            ],
+        )
+
+    def list_modules(self, project: str, query: str = "", limit: int = 100) -> PythonInventory:
+        """Discover Python modules and packages."""
+        return python.list_modules(self.resolve(project), query, limit)
+
+    def list_imports(self, project: str, module: str = "", limit: int = 100) -> ImportInventory:
+        """Inspect static Python import declarations."""
+        return python.list_imports(self.resolve(project), module, limit)
+
+    def discover_entrypoints(self, project: str) -> EntrypointInventory:
+        """Discover literal FastAPI apps and routers."""
+        return fastapi.discover_entrypoints(self.resolve(project))
+
+    def list_endpoints(self, project: str) -> EndpointInventory:
+        """List static FastAPI routes and mounted prefixes."""
+        return fastapi.endpoint_inventory(self.resolve(project))
+
+    def inspect_endpoint(self, project: str, method: str, path: str) -> EndpointDetail:
+        """Inspect a static route and matching saved OpenAPI operation."""
+        return fastapi.inspect_endpoint(self.resolve(project), method, path)
+
+    def inspect_openapi(self, project: str) -> OpenAPIResult:
+        """Compare saved OpenAPI operations with static routes and generated path presence."""
+        return fastapi.inspect_openapi(self.resolve(project))
+
+    def find_endpoint_consumers(self, project: str, path: str, limit: int = 50) -> UsageInventory:
+        """Find literal endpoint consumer and test candidates."""
+        return fastapi.endpoint_consumers(self.resolve(project), path, limit)
+
+    def list_components(
+        self, project: str, search: str = "", category: str = "all", limit: int = 100
+    ) -> ComponentInventory:
+        """Discover Svelte components and heuristic prop declarations."""
+        return svelte.list_components(self.resolve(project), search, category, limit)
+
+    def find_component_usage(self, project: str, component: str, limit: int = 50) -> UsageInventory:
+        """Find direct and barrel import candidates for a Svelte component."""
+        return svelte.component_usage(self.resolve(project), component, limit)
+
+    def list_pages(self, project: str, limit: int = 100) -> PageInventory:
+        """Discover literal page registrations and Svelte page files."""
+        return svelte.list_pages(self.resolve(project), limit)
+
+    def discover_databases(self, project: str) -> DatabaseInventory:
+        """Discover workspace-local SQLite database configuration."""
+        return sqlite.discover_databases(self.resolve(project))
+
+    def database_schema(
+        self, project: str, database: str | None = None, table: str | None = None
+    ) -> DatabaseSchema:
+        """Inspect SQLite schema, indexes and constraints without reading records."""
+        return sqlite.database_schema(self.resolve(project), database, table)
+
+    def database_status(
+        self, project: str, database: str | None = None, integrity: str = "none"
+    ) -> DatabaseStatus:
+        """Inspect SQLite metadata and optional integrity checks read-only."""
+        return sqlite.database_status(self.resolve(project), database, integrity)
+
+    def dependency_status(self, project: str, limit: int = 150) -> DependencyInventory:
+        """Compare project declarations, lock metadata and installed versions."""
+        return environment.dependency_status(self.resolve(project), limit)
+
+    def service_status(self, project: str, probe: bool = False) -> ServiceInventory:
+        """Inspect configured loopback listeners and optional TCP reachability."""
+        return environment.service_status(self.resolve(project), probe)
 
     def context_summary(self, project: str | None = None) -> ContextSummary:
         """Return a bounded live project summary suitable for agent context recovery."""

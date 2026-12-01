@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.4.0"`. The package is not yet published to PyPI.
+After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.5.0"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -34,7 +34,7 @@ Configure your client to run `dev-mcp serve` as a local stdio MCP server. Use th
 
 Discover projects, then pass their returned ID or explicit path to tools. Never switch a global active project. Omitted selectors resolve from the server's startup working directory, not from an agent's terminal after it changes directory. Registration stores a snapshot; inspection refreshes metadata from disk. Same-name projects and worktrees remain distinct.
 
-See [code intelligence](docs/indexing.md) and [execution and verification](docs/execution.md). See [configuration](docs/configuration.md), [commands and tools](docs/commands.md) and [architecture](docs/architecture.md).
+See [technology adapters](docs/adapters.md), [code intelligence](docs/indexing.md) and [execution and verification](docs/execution.md). See [configuration](docs/configuration.md), [commands and tools](docs/commands.md) and [architecture](docs/architecture.md).
 
 ## Development
 
@@ -60,6 +60,6 @@ uv build
 
 The benchmark suite measures synthetic discovery, context lookup, execution, indexing and retrieval, not agentic throughput yet. See [measured baselines](docs/performance.md).
 
-## Scope of v0.4
+## Scope of v0.5
 
-Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
+Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. Python, FastAPI, Svelte, SQLite and environment adapters add static framework inspection. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.

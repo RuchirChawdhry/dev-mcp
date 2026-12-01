@@ -24,3 +24,5 @@ After agent compaction, recover the project ID and call context_summary. This co
 See [execution and verification](execution.md) for the nine additional CLI/MCP operations, trust configuration, examples and limitations.
 
 See [code intelligence](indexing.md) for nine additional CLI/MCP operations for indexing and retrieval.
+
+See [technology adapters](adapters.md) for sixteen additional CLI/MCP operations and examples.

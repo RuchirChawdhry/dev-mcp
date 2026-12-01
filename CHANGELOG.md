@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- Add typed technology adapters for Python, FastAPI, Svelte, SQLite and environment inspection.
+- Discover literal routes, saved OpenAPI contracts, component props, imports and navigation candidates.
+- Inspect local SQLite schema and health, target dependency metadata and loopback listener status.
+- Add 16 shared CLI/MCP operations, adapter isolation tests and framework benchmarks.
+
 ## 0.4.0 (unreleased)
 
 - Add persistent incremental SQLite FTS5 source index and BM25-ranked retrieval.
