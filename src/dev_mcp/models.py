@@ -23,7 +23,9 @@ class ProjectConfig(Model):
     stacks: list[str] = Field(default_factory=list)
     tasks: dict[str, str] = Field(default_factory=dict)
     documentation: list[str] = Field(default_factory=list)
-    test_runner: Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"] | None = None
+    test_runner: (
+        Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"] | None
+    ) = None
     test_reports: list[str] = Field(default_factory=list)
 
 

@@ -61,7 +61,9 @@ def test_inspection_and_trust(service, make_project):
 
 def test_concurrent_execution_and_history(service, trusted_projects, fake_task):
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda root: service.run_task(str(root), "check"), trusted_projects))
+        results = list(
+            pool.map(lambda root: service.run_task(str(root), "check"), trusted_projects)
+        )
     for root, result in zip(trusted_projects, results, strict=True):
         assert result.state == "succeeded"
         assert json.loads(result.stdout)["cwd"] == str(root)
@@ -111,16 +113,32 @@ def test_focused_tests_and_reports(service, trusted_projects, fake_task):
     with pytest.raises(ValueError, match="workspace-relative"):
         service.run_tests(str(root), files=["../missing.py"])
     ctrf = root / "report.json"
-    ctrf.write_text(json.dumps({"results": {"tests": [
-        {"name": "good", "status": "passed"},
-        {"name": "bad", "status": "failed", "filePath": source.name, "line": 1, "message": "oops"},
-        {"name": "skip", "status": "skipped"},
-    ]}}), encoding="utf-8")
+    ctrf.write_text(
+        json.dumps(
+            {
+                "results": {
+                    "tests": [
+                        {"name": "good", "status": "passed"},
+                        {
+                            "name": "bad",
+                            "status": "failed",
+                            "filePath": source.name,
+                            "line": 1,
+                            "message": "oops",
+                        },
+                        {"name": "skip", "status": "skipped"},
+                    ]
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
     junit = root / "junit.xml"
     junit.write_text(
         '<testsuites><testsuite><testcase name="pass"/><testcase name="bad" file="test_example.py">'
         '<error message="bad">trace</error></testcase><testcase name="skip"><skipped/></testcase>'
-        '</testsuite></testsuites>', encoding="utf-8"
+        "</testsuite></testsuites>",
+        encoding="utf-8",
     )
     now = time.time()
     os.utime(source, (now - 10, now - 10))
@@ -151,7 +169,9 @@ def test_cli_results(service, trusted_projects, fake_task):
     root = trusted_projects[0]
     result = subprocess.run(
         [sys.executable, "-m", "dev_mcp", "tasks", "run", str(root), "check", "--json"],
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert json.loads(result.stdout)["state"] == "succeeded"
 

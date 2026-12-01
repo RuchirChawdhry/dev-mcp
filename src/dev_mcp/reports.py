@@ -44,12 +44,24 @@ def parse_ctrf(path: Path, relative: str) -> TestReport:
         category = status if status in ("passed", "failed", "skipped") else "other"
         counts[category] += 1
         if status == "failed" and len(failures) < MAX_FAILURES:
-            failures.append(TestFailure(name=clean(test.get("name"), 500),
-                suite=clean(test.get("suite"), 500) or None, file=clean(test.get("filePath"), 500) or None,
-                line=safe_line(test.get("line")), message=clean(test.get("message")),
-                trace=clean(test.get("trace"), 4000)))
-    return TestReport(path=relative, format="ctrf", modified_at=path.stat().st_mtime,
-        total=len(tests), failures=failures, **counts)
+            failures.append(
+                TestFailure(
+                    name=clean(test.get("name"), 500),
+                    suite=clean(test.get("suite"), 500) or None,
+                    file=clean(test.get("filePath"), 500) or None,
+                    line=safe_line(test.get("line")),
+                    message=clean(test.get("message")),
+                    trace=clean(test.get("trace"), 4000),
+                )
+            )
+    return TestReport(
+        path=relative,
+        format="ctrf",
+        modified_at=path.stat().st_mtime,
+        total=len(tests),
+        failures=failures,
+        **counts,
+    )
 
 
 def parse_junit(path: Path, relative: str) -> TestReport:
@@ -70,23 +82,43 @@ def parse_junit(path: Path, relative: str) -> TestReport:
         if problem is not None:
             counts["failed"] += 1
             if len(failures) < MAX_FAILURES:
-                failures.append(TestFailure(name=clean(case.get("name"), 500),
-                    suite=clean(case.get("classname"), 500) or None,
-                    file=clean(case.get("file"), 500) or None, line=safe_line(case.get("line")),
-                    message=clean(problem.get("message")), trace=clean("".join(problem.itertext()), 4000),
-                    status="failed" if failure is not None else "error"))
+                failures.append(
+                    TestFailure(
+                        name=clean(case.get("name"), 500),
+                        suite=clean(case.get("classname"), 500) or None,
+                        file=clean(case.get("file"), 500) or None,
+                        line=safe_line(case.get("line")),
+                        message=clean(problem.get("message")),
+                        trace=clean("".join(problem.itertext()), 4000),
+                        status="failed" if failure is not None else "error",
+                    )
+                )
         elif case.find("skipped") is not None:
             counts["skipped"] += 1
         else:
             counts["passed"] += 1
-    return TestReport(path=relative, format="junit", modified_at=path.stat().st_mtime,
-        total=len(cases), failures=failures, **counts)
+    return TestReport(
+        path=relative,
+        format="junit",
+        modified_at=path.stat().st_mtime,
+        total=len(cases),
+        failures=failures,
+        **counts,
+    )
 
 
 DEFAULT_REPORTS = (
-    "report.json", "ctrf/ctrf-report.json", "ctrf-report.json", "reports/ctrf.json",
-    "junit.xml", "backend.xml", "reports/junit.xml", "test-results/junit.xml",
-    "frontend/browser.xml", "frontend/junit.xml", "frontend/test-results/junit.xml",
+    "report.json",
+    "ctrf/ctrf-report.json",
+    "ctrf-report.json",
+    "reports/ctrf.json",
+    "junit.xml",
+    "backend.xml",
+    "reports/junit.xml",
+    "test-results/junit.xml",
+    "frontend/browser.xml",
+    "frontend/junit.xml",
+    "frontend/test-results/junit.xml",
 )
 
 
@@ -118,7 +150,14 @@ def test_results(project: Project) -> TestResults:
             else:
                 raise ValueError("Report must be JSON or XML")
             result.reports.append(report)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, ElementTree.ParseError) as exc:
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            ElementTree.ParseError,
+        ) as exc:
             result.warnings.append(f"Cannot inspect {relative}: {type(exc).__name__}")
     result.reports.sort(key=lambda item: item.modified_at, reverse=True)
     mark_freshness(project, result)
@@ -126,11 +165,45 @@ def test_results(project: Project) -> TestResults:
 
 
 SOURCE_EXTENSIONS = {
-    ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".svelte", ".vue",
-    ".c", ".cpp", ".cc", ".h", ".hpp", ".rs", ".go", ".kt", ".kts", ".java", ".cs",
-    ".toml", ".yml", ".yaml", ".json", ".html", ".css", ".scss", ".sql", ".cmake",
+    ".py",
+    ".pyi",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx",
+    ".svelte",
+    ".vue",
+    ".c",
+    ".cpp",
+    ".cc",
+    ".h",
+    ".hpp",
+    ".rs",
+    ".go",
+    ".kt",
+    ".kts",
+    ".java",
+    ".cs",
+    ".toml",
+    ".yml",
+    ".yaml",
+    ".json",
+    ".html",
+    ".css",
+    ".scss",
+    ".sql",
+    ".cmake",
 }
-SKIP_REPORT_SCAN = SKIP | {"reports", "test-results", "playwright-report", "coverage", "ctrf", "screenshots"}
+SKIP_REPORT_SCAN = SKIP | {
+    "reports",
+    "test-results",
+    "playwright-report",
+    "coverage",
+    "ctrf",
+    "screenshots",
+}
 MAX_SCAN_ENTRIES = 10000
 
 
@@ -141,25 +214,40 @@ def mark_freshness(project: Project, results: TestResults) -> None:
     sources: list[tuple[float, str]] = []
     entries = 0
     incomplete = False
+
     def scan_error(exc):
         nonlocal incomplete
         incomplete = True
+
     for directory, dirs, files in os.walk(project.root, followlinks=False, onerror=scan_error):
         base = Path(directory)
         entries += len(dirs) + len(files)
         if entries > MAX_SCAN_ENTRIES:
             incomplete = True
             break
-        dirs[:] = sorted(name for name in dirs if name not in SKIP_REPORT_SCAN
-                         and not name.startswith(".") and not (base / name).is_symlink()
-                         and not getattr(base / name, "is_junction", lambda: False)())
+        dirs[:] = sorted(
+            name
+            for name in dirs
+            if name not in SKIP_REPORT_SCAN
+            and not name.startswith(".")
+            and not (base / name).is_symlink()
+            and not getattr(base / name, "is_junction", lambda: False)()
+        )
         for name in files:
             path = base / name
             if path.suffix.lower() not in SOURCE_EXTENSIONS and name != "CMakeLists.txt":
                 continue
-            if path.is_symlink() or path in report_paths or name in {
-                "benchmarks.json", "coverage.json", "report.json", "package-lock.json",
-            }:
+            if (
+                path.is_symlink()
+                or path in report_paths
+                or name
+                in {
+                    "benchmarks.json",
+                    "coverage.json",
+                    "report.json",
+                    "package-lock.json",
+                }
+            ):
                 continue
             try:
                 sources.append((path.stat().st_mtime, path.relative_to(project.root).as_posix()))
@@ -169,6 +257,8 @@ def mark_freshness(project: Project, results: TestResults) -> None:
     for report in results.reports:
         newer = [name for modified, name in sources if modified > report.modified_at]
         report.newer_sources = newer[:20]
-        report.freshness = "stale" if newer else ("unknown" if incomplete or not sources else "fresh")
+        report.freshness = (
+            "stale" if newer else ("unknown" if incomplete or not sources else "fresh")
+        )
     if incomplete:
         results.warnings.append("Source scan incomplete; freshness may be unknown")

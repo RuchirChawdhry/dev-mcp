@@ -3,7 +3,6 @@ import asyncio
 from fastmcp import FastMCP
 
 from .models import ExecutionResult
-
 from .service import DevelopmentService
 
 
@@ -39,8 +38,11 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         service.context_summary,
     ):
         server.tool(method)
+
     @server.tool
-    async def run_task(project: str, task: str, timeout: int = 300, args: list[str] | None = None) -> ExecutionResult:
+    async def run_task(
+        project: str, task: str, timeout: int = 300, args: list[str] | None = None
+    ) -> ExecutionResult:
         """Run a public Task in a user-trusted project; cancellation is a separate operation."""
         return await asyncio.to_thread(service.run_task, project, task, timeout, args)
 
@@ -50,8 +52,9 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.run_checks, project, scope, timeout)
 
     @server.tool
-    async def run_tests(project: str, files: list[str] | None = None, match: str | None = None,
-                        timeout: int = 600) -> ExecutionResult:
+    async def run_tests(
+        project: str, files: list[str] | None = None, match: str | None = None, timeout: int = 600
+    ) -> ExecutionResult:
         """Run mapped tests; focused selection requires a supported runner and CLI_ARGS forwarding."""
         return await asyncio.to_thread(service.run_tests, project, files, match, timeout)
 

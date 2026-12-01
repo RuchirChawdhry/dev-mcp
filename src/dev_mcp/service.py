@@ -8,8 +8,8 @@ from .execution import execute
 from .execution_store import ExecutionStore
 from .inspection import capabilities, executable_path, git_status, list_tasks, structure
 from .models import (
-    Capabilities,
     CancellationResult,
+    Capabilities,
     ConfigResult,
     ContextSummary,
     Diagnostic,
@@ -20,10 +20,10 @@ from .models import (
     Project,
     RegistryResult,
     Structure,
-    TaskInventory,
     TaskDetail,
-    TestRunnerInventory,
+    TaskInventory,
     TestResults,
+    TestRunnerInventory,
 )
 from .registry import Registry
 from .reports import test_results
@@ -133,12 +133,16 @@ class DevelopmentService:
         """Inspect a literal task declaration and its source without execution."""
         return inspect_task(self.resolve(project), task)
 
-    def run_task(self, project: str, task: str, timeout: int = 300, args: list[str] | None = None) -> ExecutionResult:
+    def run_task(
+        self, project: str, task: str, timeout: int = 300, args: list[str] | None = None
+    ) -> ExecutionResult:
         """Run a public Task in an explicitly trusted project."""
         resolved = self.resolve(project)
         trusted = load_global(self.configuration).trusted_projects
         if resolved.root not in [resolve_config_path(path, self.configuration) for path in trusted]:
-            raise ValueError("Project is not trusted for execution; configure trusted_projects globally")
+            raise ValueError(
+                "Project is not trusted for execution; configure trusted_projects globally"
+            )
         return execute(resolved, task, timeout, args, self.executions)
 
     def running_tasks(self, project: str, limit: int = 20) -> list[ExecutionResult]:
@@ -149,7 +153,9 @@ class DevelopmentService:
         """Request cancellation; the owning runner terminates its own process group."""
         resolved = self.resolve(project)
         requested = self.executions.cancel(resolved.id, execution_id)
-        return CancellationResult(project_id=resolved.id, execution_id=execution_id, requested=requested)
+        return CancellationResult(
+            project_id=resolved.id, execution_id=execution_id, requested=requested
+        )
 
     def task_results(self, project: str, limit: int = 20) -> list[ExecutionResult]:
         """Return bounded persisted task execution results for this project."""
@@ -165,8 +171,13 @@ class DevelopmentService:
         name = capabilities(resolved).operations.get(scope, scope)
         return self.run_task(project, name, timeout)
 
-    def run_tests(self, project: str, files: list[str] | None = None, match: str | None = None,
-                  timeout: int = 600) -> ExecutionResult:
+    def run_tests(
+        self,
+        project: str,
+        files: list[str] | None = None,
+        match: str | None = None,
+        timeout: int = 600,
+    ) -> ExecutionResult:
         """Execute the project's mapped test task, with optional supported selectors."""
         resolved = self.resolve(project)
         inventory = discover_runners(resolved)
@@ -226,8 +237,10 @@ class DevelopmentService:
         verification = test_results(resolved)
         if verification.reports:
             latest = verification.reports[0]
-            lines.append(f"Tests: {latest.path}; {latest.passed} passed, {latest.failed} failed, "
-                         f"{latest.skipped} skipped; freshness={latest.freshness}")
+            lines.append(
+                f"Tests: {latest.path}; {latest.passed} passed, {latest.failed} failed, "
+                f"{latest.skipped} skipped; freshness={latest.freshness}"
+            )
         else:
             lines.append("Tests: no recognized report")
         previous = self.executions.list(resolved.id, limit=1)

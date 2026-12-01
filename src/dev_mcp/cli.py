@@ -132,7 +132,14 @@ def inspect_task(project: str, task: str, *, json: bool = False):
 
 
 @tasks.command(name="run")
-def run_task(project: str, task: str, *, args: list[str] | None = None, timeout: int = 300, json: bool = False):
+def run_task(
+    project: str,
+    task: str,
+    *,
+    args: list[str] | None = None,
+    timeout: int = 300,
+    json: bool = False,
+):
     result = invoke(DevelopmentService.run_task, json, project, task, timeout, args)
     if result.state != "succeeded":
         raise SystemExit(1)
@@ -168,8 +175,14 @@ def run_checks(project: str, *, scope: str = "check", timeout: int = 300, json: 
 
 
 @verification.command(name="test")
-def run_tests(project: str, *, files: list[str] | None = None, match: str | None = None,
-              timeout: int = 600, json: bool = False):
+def run_tests(
+    project: str,
+    *,
+    files: list[str] | None = None,
+    match: str | None = None,
+    timeout: int = 600,
+    json: bool = False,
+):
     result = invoke(DevelopmentService.run_tests, json, project, files, match, timeout)
     if result.state != "succeeded":
         raise SystemExit(1)

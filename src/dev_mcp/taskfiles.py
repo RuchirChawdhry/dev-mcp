@@ -175,23 +175,34 @@ def inspect_task(project: Project, name: str) -> TaskDetail:
     data = read_yaml(source)
     # Flattened and namespaced includes still use the literal declaration key.
     declarations = data.get("tasks", {}) or {}
-    keys = [key for key in declarations if task.name == str(key) or task.name.endswith(":" + str(key))]
+    keys = [
+        key for key in declarations if task.name == str(key) or task.name.endswith(":" + str(key))
+    ]
     if not keys:
         raise ValueError("Task declaration is unavailable")
     key = max(keys, key=lambda item: len(str(item)))
     value = declarations[key]
-    metadata = value if isinstance(value, dict) else {"cmds": value if isinstance(value, list) else [value]}
+    metadata = (
+        value
+        if isinstance(value, dict)
+        else {"cmds": value if isinstance(value, list) else [value]}
+    )
     commands = metadata.get("cmds", []) or []
     deps = metadata.get("deps", []) or []
+
     def describe(item):
         if isinstance(item, str):
             return item
         if isinstance(item, dict):
             return str(item.get("cmd", item.get("task", "[structured declaration]")))
         return "[structured declaration]"
+
     raw = [describe(item) for item in commands] if isinstance(commands, list) else []
-    return TaskDetail(project_id=project.id, task=task,
+    return TaskDetail(
+        project_id=project.id,
+        task=task,
         commands=[item[:1000] for item in raw[:30]],
         dependencies=[describe(item)[:200] for item in deps[:30]] if isinstance(deps, list) else [],
         accepts_cli_args=any("CLI_ARGS" in item for item in raw),
-        warnings=["Literal declarations only; execution may evaluate project code."])
+        warnings=["Literal declarations only; execution may evaluate project code."],
+    )

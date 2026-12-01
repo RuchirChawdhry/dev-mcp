@@ -27,7 +27,9 @@ def terminate(process: subprocess.Popen) -> None:
     if os.name == "nt":
         subprocess.run(
             ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-            capture_output=True, check=False, timeout=10,
+            capture_output=True,
+            check=False,
+            timeout=10,
         )
         if process.poll() is None:
             process.kill()
@@ -52,7 +54,12 @@ def validate_task(project: Project, name: str) -> tuple[str, str]:
     inventory = list_tasks(project)
     detail = inspect_task(project, name)
     task = detail.task
-    if task.internal or task.name.startswith("-") or "=" in task.name or any(ch.isspace() for ch in task.name):
+    if (
+        task.internal
+        or task.name.startswith("-")
+        or "=" in task.name
+        or any(ch.isspace() for ch in task.name)
+    ):
         raise ValueError("Only public, literal Task names may be executed")
     if not inventory.source:
         raise ValueError("No Taskfile found")
@@ -70,17 +77,29 @@ def runner_environment() -> dict[str, str]:
     return env
 
 
-def execute(project: Project, name: str, timeout: int = 300, args: list[str] | None = None, store: ExecutionStore | None = None) -> ExecutionResult:
+def execute(
+    project: Project,
+    name: str,
+    timeout: int = 300,
+    args: list[str] | None = None,
+    store: ExecutionStore | None = None,
+) -> ExecutionResult:
     if not 1 <= timeout <= 1800:
         raise ValueError("timeout must be 1–1800 seconds")
     task, taskfile = validate_task(project, name)
     runner = shutil.which("task")
     if runner is None:
         raise ValueError("Go Task is not installed")
-    result = ExecutionResult(id=uuid.uuid4().hex, project_id=project.id, task=task,
-        state="running", started_at=time.time(), timeout_seconds=timeout)
+    result = ExecutionResult(
+        id=uuid.uuid4().hex,
+        project_id=project.id,
+        task=task,
+        state="running",
+        started_at=time.time(),
+        timeout_seconds=timeout,
+    )
     args = args or []
-    if len(args) > 50 or any(len(arg) > 2000 or '\x00' in arg or '\n' in arg for arg in args):
+    if len(args) > 50 or any(len(arg) > 2000 or "\x00" in arg or "\n" in arg for arg in args):
         raise ValueError("Task arguments exceed limits")
     command = [runner, "--taskfile", taskfile, task]
     if args:
@@ -89,10 +108,16 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
         store.save(result)
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
-            process = subprocess.Popen(command, cwd=project.root, env=runner_environment(),
-                stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+            process = subprocess.Popen(
+                command,
+                cwd=project.root,
+                env=runner_environment(),
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=err,
                 start_new_session=os.name != "nt",
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
+            )
             try:
                 deadline = time.monotonic() + timeout
                 while True:
@@ -108,7 +133,10 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
                         break
                     if time.monotonic() >= deadline:
                         raise subprocess.TimeoutExpired(command, timeout)
-                    if os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > MAX_LOG_BYTES:
+                    if (
+                        os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size
+                        > MAX_LOG_BYTES
+                    ):
                         terminate(process)
                         result.state = "failed"
                         result.detail = "Process exceeded output budget"
@@ -143,5 +171,6 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
 def redact(text: str) -> str:
     """Best-effort redaction; output must still be treated as potentially sensitive."""
     text = re.sub(r"(?i)(bearer\s+)[^\s,;]+", r"\1[redacted]", text)
-    return re.sub(r"(?i)((?:token|password|secret|api[_-]?key)\s*[:=]\s*)[^\s,;]+",
-                  r"\1[redacted]", text)
+    return re.sub(
+        r"(?i)((?:token|password|secret|api[_-]?key)\s*[:=]\s*)[^\s,;]+", r"\1[redacted]", text
+    )
