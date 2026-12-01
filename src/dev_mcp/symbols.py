@@ -2,6 +2,7 @@
 
 import ast
 import re
+from pathlib import Path
 
 from .index_models import Symbol
 
@@ -70,6 +71,10 @@ def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
     if language == "python":
         return python_symbols(text)
     result = []
+    if language in {"svelte", "vue"}:
+        name = Path(path).stem
+        result.append(Symbol(name=name, qualified_name=name, kind="component",
+                             line=1, end_line=max(1, len(text.splitlines())), method="heuristic"))
     patterns = FUNCTIONS.get(language, ())
     if language in {"svelte", "vue"}:
         patterns = FUNCTIONS["typescript"]
@@ -93,6 +98,8 @@ def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
                 continue
         if match:
             name = match.group(1)
+            if kind == "function" and Path(path).suffix.lower() in {".jsx", ".tsx"} and name[0].isupper():
+                kind = "component"
             result.append(Symbol(name=name, qualified_name=name, kind=kind, line=line, end_line=line,
                                  method="heuristic"))
     return result
