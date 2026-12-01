@@ -2,10 +2,13 @@
 
 import hashlib
 import re
+import shutil
 from pathlib import Path
 
-from .agent_models import ContextSection, DocumentReference, Documentation, InstructionFile, Instructions
+from .agent_models import AgentTools, ContextSection, DocumentReference, Documentation, InstructionFile, Instructions, ToolHint
 from .models import Project
+from .inspection import capabilities
+from .adapters.forge import target as forge_target
 from .adapters.copier import source_display
 
 MAX_INSTRUCTION_BYTES = 32 * 1024
@@ -106,4 +109,42 @@ def documentation(project: Project, instructions: Instructions) -> Documentation
         add("https://copier.readthedocs.io/en/stable/generating/", "url", "Copier")
         add("https://copier.readthedocs.io/en/stable/updating/", "url", "Copier")
     result.truncated = len(result.references) >= 80
+    return result
+
+
+def available_tools(project: Project) -> AgentTools:
+    result = AgentTools(project_id=project.id)
+    def add(name, purpose, cli, available=None):
+        result.tools.append(ToolHint(name=name, purpose=purpose, cli=cli, available=available))
+    add("project_context", "Discover project identity and stack", "dev-mcp project context")
+    add("search_code", "Ranked source search before broad file reads", "dev-mcp search code")
+    add("search_symbols", "Find declarations", "dev-mcp search symbols")
+    add("find_related_tests", "Find candidate tests", "dev-mcp search tests")
+    ops = capabilities(project).operations
+    add("list_tasks", "Discover native project tasks", "dev-mcp tasks list", bool(ops))
+    if ops:
+        add("run_task", "Execute a public task only in a user-trusted project", "dev-mcp tasks run", bool(shutil.which("task")))
+    add("test_results", "Read existing CTRF/JUnit reports", "dev-mcp verification results")
+    add("git_status", "Inspect worktree state", "dev-mcp git status", project.git is not None and bool(shutil.which("git")))
+    if "fastapi" in project.stacks:
+        add("list_endpoints", "Find static routes and handlers", "dev-mcp api endpoints")
+        add("inspect_openapi", "Inspect saved OpenAPI artifact", "dev-mcp api contract")
+    if "svelte" in project.stacks:
+        add("list_components", "Find reusable Svelte components", "dev-mcp ui components")
+        add("list_pages", "Find pages and navigation", "dev-mcp ui pages")
+    if "python" in project.stacks:
+        add("list_modules", "Find Python packages and modules", "dev-mcp python modules")
+    if project.template_source or any((project.root / name).is_file() for name in ("copier.yml", "copier.yaml")):
+        add("template_answers", "Inspect Copier questions and feature flags", "dev-mcp copier answers")
+        add("template_status", "Inspect local template version availability", "dev-mcp copier status")
+        add("plan_update", "Review a Copier update without executing it", "dev-mcp copier plan-update")
+    try:
+        forge = forge_target(project)
+    except (ValueError, OSError):
+        forge = None
+    if forge:
+        cli = "gh" if forge.provider == "github" else "tea"
+        add("recent_runs", "Inspect recent Actions runs via " + cli, "dev-mcp forge runs", bool(shutil.which(cli)))
+        add("failing_runs", "Inspect failed Actions runs", "dev-mcp forge failures", bool(shutil.which(cli)))
+        add("list_issues", "Inspect repository issues", "dev-mcp forge issues", bool(shutil.which(cli)))
     return result
