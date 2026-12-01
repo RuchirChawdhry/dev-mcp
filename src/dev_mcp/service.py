@@ -1,0 +1,143 @@
+import sqlite3
+import sys
+from pathlib import Path
+
+from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
+from .discovery import discover, find_root, inspect_project
+from .inspection import capabilities, executable_path, git_status, list_tasks, structure
+from .models import (
+    Capabilities,
+    ConfigResult,
+    ContextSummary,
+    Diagnostic,
+    DiscoveryResult,
+    DoctorResult,
+    GitStatus,
+    Project,
+    RegistryResult,
+    Structure,
+    TaskInventory,
+)
+from .registry import Registry
+
+
+class DevelopmentService:
+    def __init__(self, configuration: Path | None = None, registry: Path | None = None):
+        self.configuration = configuration or config_path()
+        self.config = load_global(self.configuration)
+        self.registry = Registry(registry or registry_path(self.config, self.configuration))
+
+    def discover_projects(
+        self, path: str | None = None, max_depth: int | None = None, register: bool = False
+    ) -> DiscoveryResult:
+        depth = self.config.max_depth if max_depth is None else max_depth
+        if not 0 <= depth <= 12:
+            raise ValueError("max_depth must be 0–12")
+        roots = [Path(path)] if path else [
+            resolve_config_path(item, self.configuration) for item in self.config.workspaces
+        ] or [Path.cwd()]
+        output = DiscoveryResult(projects=[])
+        seen: set[str] = set()
+        for root in roots:
+            try:
+                result = discover(root, depth, self.config.max_projects)
+            except OSError as exc:
+                output.warnings.append(f"{root}: {exc}")
+                continue
+            output.warnings.extend(result.warnings)
+            output.truncated |= result.truncated
+            for project in result.projects:
+                if project.id in seen:
+                    continue
+                if len(output.projects) >= self.config.max_projects:
+                    output.truncated = True
+                    break
+                seen.add(project.id)
+                output.projects.append(project)
+                if register:
+                    self.registry.register(project)
+        return output
+
+    def list_projects(self) -> list[Project]:
+        return self.registry.list()
+
+    def register_project(self, path: str) -> Project:
+        return self.registry.register(inspect_project(find_root(Path(path))))
+
+    def unregister_project(self, project: str) -> RegistryResult:
+        return self.registry.unregister(project)
+
+    def add_workspace(self, path: str) -> ConfigResult:
+        result = add_workspace(Path(path), self.configuration)
+        self.config = result.config
+        return result
+
+    def resolve(self, project: str | None) -> Project:
+        if project is None:
+            return inspect_project(find_root(Path.cwd()))
+        if project.startswith((".", "~")) or "/" in project or "\\" in project or Path(project).is_absolute():
+            return inspect_project(find_root(Path(project)))
+        # Registered names/IDs are resolved before bare relative paths.
+        try:
+            record = self.registry.lookup(project)
+        except ValueError as exc:
+            if not str(exc).startswith("Unknown project:") or not Path(project).is_dir():
+                raise
+            return inspect_project(find_root(Path(project)))
+        # Re-inspect live metadata rather than treating registry snapshots as current.
+        return inspect_project(record.root)
+
+    def project_context(self, project: str | None = None) -> Project:
+        return self.resolve(project)
+
+    def project_capabilities(self, project: str | None = None) -> Capabilities:
+        return capabilities(self.resolve(project))
+
+    def project_structure(
+        self, project: str | None = None, max_depth: int = 2, limit: int = 100
+    ) -> Structure:
+        return structure(self.resolve(project), max_depth, limit)
+
+    def list_tasks(self, project: str | None = None) -> TaskInventory:
+        return list_tasks(self.resolve(project))
+
+    def git_status(self, project: str | None = None) -> GitStatus:
+        return git_status(self.resolve(project))
+
+    def doctor(self) -> DoctorResult:
+        checks = [
+            Diagnostic(name="python", status="ok", detail=sys.version.split()[0]),
+            Diagnostic(name="sqlite", status="ok", detail=sqlite3.sqlite_version),
+        ]
+        for executable in ("git", "task", "uv"):
+            path = executable_path(executable)
+            checks.append(
+                Diagnostic(name=executable, status="ok" if path else "warning",
+                           detail=str(path) if path else "Not installed; related capabilities are limited")
+            )
+        try:
+            self.registry.list()
+            checks.append(Diagnostic(name="registry", status="ok", detail=str(self.registry.path)))
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            checks.append(Diagnostic(name="registry", status="error", detail=str(exc)))
+        return DoctorResult(ok=not any(check.status == "error" for check in checks), checks=checks)
+
+    def context_summary(self, project: str | None = None) -> ContextSummary:
+        resolved = self.resolve(project)
+        operations = capabilities(resolved)
+        status = git_status(resolved)
+        lines = [
+            f"Project: {resolved.name} ({resolved.id})",
+            f"Root: {resolved.root}",
+            f"Stack: {', '.join(resolved.stacks) or 'unknown'}",
+            f"Manifests: {', '.join(resolved.manifests)}",
+            f"Tasks: {', '.join(f'{k}={v}' for k, v in operations.operations.items()) or 'none discovered'}",
+            f"Git: {status.branch or status.detail}; {status.total} changed paths",
+            "Read AGENTS.md when present. Dev MCP is external developer infrastructure.",
+        ]
+        if resolved.template_source:
+            lines.append(f"Copier: {resolved.template_source} @ {resolved.template_version}")
+        if resolved.features:
+            lines.append("Features: " + ", ".join(k for k, v in resolved.features.items() if v))
+        lines.extend(f"Docs: {url}" for url in resolved.documentation[:8])
+        return ContextSummary(project_id=resolved.id, summary="\n".join(lines)[:2500])
