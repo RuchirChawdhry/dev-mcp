@@ -17,7 +17,10 @@ def pkgconfig_package(result):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", result.query):
         raise ValueError("Use a literal pkg-config module")
     if result.operation == "dependencies":
-        for flag, kind in (("--print-requires", "runtime"), ("--print-requires-private", "private")):
+        for flag, kind in (
+            ("--print-requires", "runtime"),
+            ("--print-requires-private", "private"),
+        ):
             for row in run("pkg-config", flag, result.query).splitlines():
                 name, _, constraint = row.strip().partition(" ")
                 if name:

@@ -22,10 +22,19 @@ def vcpkg_package(result):
     roots = [Path(os.environ["VCPKG_ROOT"])] if os.environ.get("VCPKG_ROOT") else []
     if exe:
         roots.append(Path(exe).resolve().parent)
-    manifest = next((root / "ports" / result.query / "vcpkg.json" for root in roots
-                     if (root / "ports" / result.query / "vcpkg.json").is_file()), None)
+    manifest = next(
+        (
+            root / "ports" / result.query / "vcpkg.json"
+            for root in roots
+            if (root / "ports" / result.query / "vcpkg.json").is_file()
+        ),
+        None,
+    )
     if manifest is None:
-        partial(result, "Local vcpkg port manifest unavailable; set VCPKG_ROOT. Registry resolution is not performed.")
+        partial(
+            result,
+            "Local vcpkg port manifest unavailable; set VCPKG_ROOT. Registry resolution is not performed.",
+        )
         return
     with manifest.open("rb") as stream:
         raw = stream.read(1024 * 1024 + 1)
@@ -39,9 +48,23 @@ def vcpkg_package(result):
             elif isinstance(item, dict):
                 constraint = item.get("version>=")
                 platform = item.get("platform")
-                detail = "; ".join(part for part in (f">={constraint}" if constraint else "", f"platform={platform}" if platform else "") if part)
-                dep(result, item.get("name"), detail or None, "host" if item.get("host") else "runtime")
-        result.warnings.append("Default port dependencies only; feature dependencies are not resolved.")
+                detail = "; ".join(
+                    part
+                    for part in (
+                        f">={constraint}" if constraint else "",
+                        f"platform={platform}" if platform else "",
+                    )
+                    if part
+                )
+                dep(
+                    result,
+                    item.get("name"),
+                    detail or None,
+                    "host" if item.get("host") else "runtime",
+                )
+        result.warnings.append(
+            "Default port dependencies only; feature dependencies are not resolved."
+        )
     else:
         link(result, "Homepage", data.get("homepage"))
         link(result, "Documentation", data.get("documentation"))

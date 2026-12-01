@@ -10,7 +10,9 @@ ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 def winget_package(result):
     result.source = "winget (configured sources)"
     if result.operation == "search":
-        text = ANSI.sub("", run("winget", "search", "--query", result.query, "--disable-interactivity"))
+        text = ANSI.sub(
+            "", run("winget", "search", "--query", result.query, "--disable-interactivity")
+        )
         lines = text.splitlines()
         for i, line in enumerate(lines):
             header = re.search(r"\bName\s+Id\s+Version\b", line)
@@ -18,7 +20,7 @@ def winget_package(result):
                 continue
             id_start = line.index("Id")
             version_start = line.index("Version")
-            for row in lines[i+2:]:
+            for row in lines[i + 2 :]:
                 name = row[id_start:version_start].strip()
                 version = row[version_start:].split()
                 if re.fullmatch(r"[\w.-]+", name) and version:
@@ -28,11 +30,19 @@ def winget_package(result):
         return
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", result.query):
         raise ValueError("Use an exact WinGet package ID")
-    text = ANSI.sub("", run("winget", "show", "--id", result.query, "--exact", "--disable-interactivity"))
+    text = ANSI.sub(
+        "", run("winget", "show", "--id", result.query, "--exact", "--disable-interactivity")
+    )
     if result.operation == "documentation":
         for line in text.splitlines():
             name, sep, value = line.strip().partition(": ")
-            if sep and name in {"Publisher Url", "Package Url", "Homepage", "Documentation", "Publisher Support Url"}:
+            if sep and name in {
+                "Publisher Url",
+                "Package Url",
+                "Homepage",
+                "Documentation",
+                "Publisher Support Url",
+            }:
                 link(result, name, value.strip())
         if not result.links:
             partial(result, "No recognized documentation URLs in WinGet output")
@@ -49,4 +59,7 @@ def winget_package(result):
                 in_dependencies = False
                 continue
             dep(result, match[1], match[2])
-        partial(result, "Best-effort English manifest output; Windows features and architecture-specific requirements may be omitted")
+        partial(
+            result,
+            "Best-effort English manifest output; Windows features and architecture-specific requirements may be omitted",
+        )

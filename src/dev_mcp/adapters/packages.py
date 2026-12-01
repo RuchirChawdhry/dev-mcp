@@ -2,31 +2,41 @@
 
 from ..models import Project
 from ..package_models import Ecosystem, Operation, PackageResult
-from .package_common import executable_path, unsupported, validate
-from .package_python import python_package
-from .package_npm import npm_package
 from .package_apt import apt_package
-from .package_vcpkg import vcpkg_package
-from .package_conan import conan_package
-from .package_pkgconfig import pkgconfig_package
-from .package_winget import winget_package
-from .package_scoop import scoop_package
 from .package_brew import brew_package
+from .package_common import executable_path, unsupported, validate
+from .package_conan import conan_package
 from .package_dotnet import dotnet_package
-from .package_luarocks import luarocks_package
 from .package_go import go_package
+from .package_luarocks import luarocks_package
+from .package_npm import npm_package
+from .package_pkgconfig import pkgconfig_package
+from .package_python import python_package
+from .package_scoop import scoop_package
+from .package_vcpkg import vcpkg_package
+from .package_winget import winget_package
 
 MANAGERS = {
-    "python": ("uv", "pip"), "npm": ("npm", "pnpm"), "apt": ("apt-cache",),
-    "vcpkg": ("vcpkg",), "conan": ("conan",), "pkg-config": ("pkg-config",),
-    "winget": ("winget",), "scoop": ("scoop",), "brew": ("brew",),
-    "dotnet": ("dotnet",), "luarocks": ("luarocks",), "go": ("go",),
+    "python": ("uv", "pip"),
+    "npm": ("npm", "pnpm"),
+    "apt": ("apt-cache",),
+    "vcpkg": ("vcpkg",),
+    "conan": ("conan",),
+    "pkg-config": ("pkg-config",),
+    "winget": ("winget",),
+    "scoop": ("scoop",),
+    "brew": ("brew",),
+    "dotnet": ("dotnet",),
+    "luarocks": ("luarocks",),
+    "go": ("go",),
 }
 
 
 def available_managers() -> dict[str, list[str]]:
-    return {ecosystem: [name for name in managers if executable_path(name)]
-            for ecosystem, managers in MANAGERS.items()}
+    return {
+        ecosystem: [name for name in managers if executable_path(name)]
+        for ecosystem, managers in MANAGERS.items()
+    }
 
 
 HANDLERS = {
@@ -45,7 +55,9 @@ HANDLERS = {
 }
 
 
-def inspect_package(ecosystem: Ecosystem, operation: Operation, query: str, limit: int = 10) -> PackageResult:
+def inspect_package(
+    ecosystem: Ecosystem, operation: Operation, query: str, limit: int = 10
+) -> PackageResult:
     query = validate(query, exact=operation != "search")
     if ecosystem not in MANAGERS or not 1 <= limit <= 20:
         raise ValueError("Unknown ecosystem or limit outside 1–20")
@@ -61,7 +73,9 @@ def inspect_package(ecosystem: Ecosystem, operation: Operation, query: str, limi
         result.warnings.append(str(exc))
     except (ValueError, OSError, TypeError, KeyError, IndexError, AttributeError) as exc:
         result.status = "error"
-        result.warnings.append(f"Metadata unavailable: {type(exc).__name__}; check package name, tool and configured source")
+        result.warnings.append(
+            f"Metadata unavailable: {type(exc).__name__}; check package name, tool and configured source"
+        )
     result.truncated |= len(result.packages) > limit
     result.packages = result.packages[:limit]
     return result
@@ -95,11 +109,18 @@ def infer_ecosystem(project: Project) -> Ecosystem:
         candidates.append("npm")
     if "go" in stacks or (project.root / "go.mod").is_file():
         candidates.append("go")
-    if "dotnet" in stacks or any(project.root.glob("*.csproj")) or any(project.root.glob("*.sln")) or any(project.root.glob("*.slnx")):
+    if (
+        "dotnet" in stacks
+        or any(project.root.glob("*.csproj"))
+        or any(project.root.glob("*.sln"))
+        or any(project.root.glob("*.slnx"))
+    ):
         candidates.append("dotnet")
     if "lua" in stacks or any(project.root.glob("*.rockspec")):
         candidates.append("luarocks")
-    if (project.root / "vcpkg.json").is_file() or (project.root / "vcpkg-configuration.json").is_file():
+    if (project.root / "vcpkg.json").is_file() or (
+        project.root / "vcpkg-configuration.json"
+    ).is_file():
         candidates.append("vcpkg")
     if (project.root / "conanfile.py").is_file() or (project.root / "conanfile.txt").is_file():
         candidates.append("conan")

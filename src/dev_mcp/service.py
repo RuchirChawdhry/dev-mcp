@@ -688,18 +688,25 @@ class DevelopmentService:
             return ecosystem
         return packages.infer_ecosystem(self.resolve(project))
 
-    def search_packages(self, query: str, ecosystem: Ecosystem | None = None,
-                        project: str | None = None, limit: int = 10) -> PackageResult:
+    def search_packages(
+        self,
+        query: str,
+        ecosystem: Ecosystem | None = None,
+        project: str | None = None,
+        limit: int = 10,
+    ) -> PackageResult:
         """Find packages through native metadata commands or official registry metadata."""
         return packages.search_packages(self._package_ecosystem(ecosystem, project), query, limit)
 
-    def package_dependencies(self, package: str, ecosystem: Ecosystem | None = None,
-                             project: str | None = None) -> PackageResult:
+    def package_dependencies(
+        self, package: str, ecosystem: Ecosystem | None = None, project: str | None = None
+    ) -> PackageResult:
         """Inspect a package's direct declared dependencies without installing it."""
         return packages.package_dependencies(self._package_ecosystem(ecosystem, project), package)
 
-    def package_documentation(self, package: str, ecosystem: Ecosystem | None = None,
-                              project: str | None = None) -> PackageResult:
+    def package_documentation(
+        self, package: str, ecosystem: Ecosystem | None = None, project: str | None = None
+    ) -> PackageResult:
         """Find declared documentation and repository URLs without fetching them."""
         return packages.package_documentation(self._package_ecosystem(ecosystem, project), package)
 

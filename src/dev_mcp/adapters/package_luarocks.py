@@ -22,7 +22,9 @@ def luarocks_package(result):
             if field.lower() in {"dependency", "dependencies"} and value:
                 name, _, constraint = value.partition(" ")
                 dep(result, name, constraint or None)
-        partial(result, "Installed rock metadata only; porcelain output differs by LuaRocks version")
+        partial(
+            result, "Installed rock metadata only; porcelain output differs by LuaRocks version"
+        )
     else:
         for row in text.splitlines():
             field, _, value = row.partition("\t")

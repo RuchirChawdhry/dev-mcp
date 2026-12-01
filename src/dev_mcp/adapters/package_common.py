@@ -5,8 +5,8 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -30,9 +30,14 @@ def executable_path(manager: str) -> str | None:
     found = shutil.which(manager)
     if found or manager != "brew":
         return found
-    candidates = ("/home/linuxbrew/.linuxbrew/bin/brew",) if sys.platform.startswith("linux") else (
-        ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if sys.platform == "darwin" else ())
-    return next((path for path in candidates if Path(path).is_file() and os.access(path, os.X_OK)), None)
+    candidates = (
+        ("/home/linuxbrew/.linuxbrew/bin/brew",)
+        if sys.platform.startswith("linux")
+        else (("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if sys.platform == "darwin" else ())
+    )
+    return next(
+        (path for path in candidates if Path(path).is_file() and os.access(path, os.X_OK)), None
+    )
 
 
 def run(manager: str, *args: str) -> str:
@@ -41,21 +46,43 @@ def run(manager: str, *args: str) -> str:
         raise FileNotFoundError(f"{manager} is not on PATH")
     # Never use a project-controlled working directory or shell interpolation.
     env = dict(os.environ)
-    env.update(LC_ALL="C", LANG="C", NO_COLOR="1", HOMEBREW_NO_AUTO_UPDATE="1",
-               HOMEBREW_NO_ANALYTICS="1", HOMEBREW_NO_ENV_HINTS="1",
-               GIT_TERMINAL_PROMPT="0", GOTOOLCHAIN="local", GOWORK="off",
-               GOFLAGS="", NPM_CONFIG_IGNORE_SCRIPTS="true", NPM_CONFIG_UPDATE_NOTIFIER="false",
-               DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
-    with tempfile.TemporaryDirectory(prefix="dev-mcp-packages-") as cwd, tempfile.TemporaryFile() as output:
+    env.update(
+        LC_ALL="C",
+        LANG="C",
+        NO_COLOR="1",
+        HOMEBREW_NO_AUTO_UPDATE="1",
+        HOMEBREW_NO_ANALYTICS="1",
+        HOMEBREW_NO_ENV_HINTS="1",
+        GIT_TERMINAL_PROMPT="0",
+        GOTOOLCHAIN="local",
+        GOWORK="off",
+        GOFLAGS="",
+        NPM_CONFIG_IGNORE_SCRIPTS="true",
+        NPM_CONFIG_UPDATE_NOTIFIER="false",
+        DOTNET_CLI_TELEMETRY_OPTOUT="1",
+        DOTNET_NOLOGO="1",
+    )
+    with (
+        tempfile.TemporaryDirectory(prefix="dev-mcp-packages-") as cwd,
+        tempfile.TemporaryFile() as output,
+    ):
         command = [executable, *args]
         if os.name == "nt" and Path(executable).suffix.lower() in {".cmd", ".bat"}:
             # Windows may invoke batch shims through cmd.exe. Reject metacharacters
             # instead of attempting to pass arbitrary strings to the shell.
-            if any(re.search(r'[&|<>^%!\"\r\n]', arg) for arg in args):
+            if any(re.search(r"[&|<>^%!\"\r\n]", arg) for arg in args):
                 raise ValueError("Unsafe argument for Windows batch shim")
         try:
-            proc = subprocess.run(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                  stdout=output, stderr=subprocess.DEVNULL, timeout=20, check=False)
+            proc = subprocess.run(
+                command,
+                cwd=cwd,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+                check=False,
+            )
         except subprocess.TimeoutExpired:
             raise ValueError(f"{manager} metadata request timed out") from None
         if proc.returncode:
@@ -79,14 +106,18 @@ def clean(value, limit: int = 300) -> str | None:
 
 def hit(result: PackageResult, name, version=None, description=None):
     if isinstance(name, str) and name and len(result.packages) < MAX_RESULTS:
-        result.packages.append(PackageHit(name=name[:200], version=clean(version, 100), description=clean(description)))
+        result.packages.append(
+            PackageHit(name=name[:200], version=clean(version, 100), description=clean(description))
+        )
     else:
         result.truncated = True
 
 
 def dep(result: PackageResult, name, constraint=None, kind="runtime"):
     if isinstance(name, str) and name and len(result.dependencies) < MAX_RESULTS:
-        result.dependencies.append(PackageDependency(name=name[:200], constraint=clean(constraint, 200), kind=kind))
+        result.dependencies.append(
+            PackageDependency(name=name[:200], constraint=clean(constraint, 200), kind=kind)
+        )
     else:
         result.truncated = True
 
@@ -97,12 +128,21 @@ def link(result: PackageResult, label, value):
     value = value.removeprefix("git+")
     try:
         parts = urlsplit(value)
-        if parts.scheme not in {"https", "http"} or not parts.hostname or parts.username or parts.password:
+        if (
+            parts.scheme not in {"https", "http"}
+            or not parts.hostname
+            or parts.username
+            or parts.password
+        ):
             return
         url = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
     except ValueError:
         return
-    if len(result.links) < 20 and len(url) <= 1000 and not any(row.url == url for row in result.links):
+    if (
+        len(result.links) < 20
+        and len(url) <= 1000
+        and not any(row.url == url for row in result.links)
+    ):
         result.links.append(PackageLink(label=clean(label, 80) or "Reference", url=url))
 
 

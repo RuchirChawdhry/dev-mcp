@@ -8,7 +8,10 @@ from .package_common import hit, link, obj, partial, run, unsupported
 def dotnet_package(result):
     result.source = "dotnet package search (configured NuGet sources)"
     if result.operation == "dependencies":
-        unsupported(result, "dotnet package search does not report direct package dependencies; package restore is not performed")
+        unsupported(
+            result,
+            "dotnet package search does not report direct package dependencies; package restore is not performed",
+        )
         return
     args = ["package", "search", result.query, "--format", "json", "--take", "20"]
     if result.operation == "documentation":
@@ -20,7 +23,12 @@ def dotnet_package(result):
         for row in source.get("packages", []):
             name = row.get("id")
             if result.operation == "search":
-                hit(result, name, row.get("latestVersion") or row.get("version"), row.get("description"))
+                hit(
+                    result,
+                    name,
+                    row.get("latestVersion") or row.get("version"),
+                    row.get("description"),
+                )
             elif isinstance(name, str) and name.casefold() == result.query.casefold():
                 link(result, "Project URL", row.get("projectUrl"))
                 if "nuget.org" in str(source.get("sourceName", "")).lower():

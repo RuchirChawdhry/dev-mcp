@@ -619,22 +619,38 @@ def agent_hook(client: AgentClient):
 
 
 @packages_app.command(name="search")
-def search_packages(query: str, *, ecosystem: Ecosystem | None = None,
-                    project: str | None = None, limit: int = 10, json: bool = False):
+def search_packages(
+    query: str,
+    *,
+    ecosystem: Ecosystem | None = None,
+    project: str | None = None,
+    limit: int = 10,
+    json: bool = False,
+):
     """Search package metadata; infer ecosystem from an unambiguous project."""
     invoke(DevelopmentService.search_packages, json, query, ecosystem, project, limit)
 
 
 @packages_app.command(name="dependencies")
-def package_dependencies(package: str, *, ecosystem: Ecosystem | None = None,
-                         project: str | None = None, json: bool = False):
+def package_dependencies(
+    package: str,
+    *,
+    ecosystem: Ecosystem | None = None,
+    project: str | None = None,
+    json: bool = False,
+):
     """Inspect direct declared package dependencies."""
     invoke(DevelopmentService.package_dependencies, json, package, ecosystem, project)
 
 
 @packages_app.command(name="documentation")
-def package_documentation(package: str, *, ecosystem: Ecosystem | None = None,
-                          project: str | None = None, json: bool = False):
+def package_documentation(
+    package: str,
+    *,
+    ecosystem: Ecosystem | None = None,
+    project: str | None = None,
+    json: bool = False,
+):
     """Find package documentation and project URLs."""
     invoke(DevelopmentService.package_documentation, json, package, ecosystem, project)
 

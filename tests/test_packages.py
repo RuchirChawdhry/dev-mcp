@@ -15,11 +15,18 @@ from dev_mcp.server import create_server
 def pypi(monkeypatch):
     def metadata(name):
         assert name == "fastapi"
-        return {"name": "fastapi", "version": "1.2.3", "summary": "API framework",
-                "requires_dist": ["starlette>=0.40", "pydantic<3; python_version >= '3.12'"],
-                "project_urls": {"Documentation": "https://fastapi.tiangolo.com/",
-                                 "Private": "https://user:secret@example.org/"},
-                "package_url": "https://pypi.org/project/fastapi/"}
+        return {
+            "name": "fastapi",
+            "version": "1.2.3",
+            "summary": "API framework",
+            "requires_dist": ["starlette>=0.40", "pydantic<3; python_version >= '3.12'"],
+            "project_urls": {
+                "Documentation": "https://fastapi.tiangolo.com/",
+                "Private": "https://user:secret@example.org/",
+            },
+            "package_url": "https://pypi.org/project/fastapi/",
+        }
+
     monkeypatch.setattr(package_python, "pypi_metadata", metadata)
 
 
@@ -37,19 +44,34 @@ def test_python_published_metadata(service, pypi, make_project):
     assert service.search_packages("html parser", "python").status == "unsupported"
 
 
-@pytest.mark.parametrize(("ecosystem", "fixture", "expected"), [
-    ("npm", '[{"name":"svelte","version":"5.0.0","description":"UI"}]', "svelte"),
-    ("apt", "libsqlite3-dev - SQLite headers\n", "libsqlite3-dev"),
-    ("vcpkg", "sqlite3  3.0  SQLite\n", "sqlite3"),
-    ("conan", '{"conancenter":{"sqlite3/3.0":{}}}', "sqlite3"),
-    ("pkg-config", "sqlite3 SQLite library\n", "sqlite3"),
-    ("winget", "Name      Id             Version\n--------------------------------\nSQLite    SQLite.SQLite  3.0\n", "SQLite.SQLite"),
-    ("scoop", "Name Version Source\n---- ------- ------\nsqlite 3.0 main\n", "main/sqlite"),
-    ("brew", "sqlite sqlite-utils\n", "sqlite"),
-    ("dotnet", '{"searchResult":[{"packages":[{"id":"SQLite","latestVersion":"3.0"}]}]}', "SQLite"),
-    ("luarocks", "lsqlite3\t0.9.6-1\trockspec\thttps://luarocks.org\n", "lsqlite3"),
-    ("go", '{"Path":"github.com/example/sqlite","Version":"v1.0.0"}', "github.com/example/sqlite"),
-])
+@pytest.mark.parametrize(
+    ("ecosystem", "fixture", "expected"),
+    [
+        ("npm", '[{"name":"svelte","version":"5.0.0","description":"UI"}]', "svelte"),
+        ("apt", "libsqlite3-dev - SQLite headers\n", "libsqlite3-dev"),
+        ("vcpkg", "sqlite3  3.0  SQLite\n", "sqlite3"),
+        ("conan", '{"conancenter":{"sqlite3/3.0":{}}}', "sqlite3"),
+        ("pkg-config", "sqlite3 SQLite library\n", "sqlite3"),
+        (
+            "winget",
+            "Name      Id             Version\n--------------------------------\nSQLite    SQLite.SQLite  3.0\n",
+            "SQLite.SQLite",
+        ),
+        ("scoop", "Name Version Source\n---- ------- ------\nsqlite 3.0 main\n", "main/sqlite"),
+        ("brew", "sqlite sqlite-utils\n", "sqlite"),
+        (
+            "dotnet",
+            '{"searchResult":[{"packages":[{"id":"SQLite","latestVersion":"3.0"}]}]}',
+            "SQLite",
+        ),
+        ("luarocks", "lsqlite3\t0.9.6-1\trockspec\thttps://luarocks.org\n", "lsqlite3"),
+        (
+            "go",
+            '{"Path":"github.com/example/sqlite","Version":"v1.0.0"}',
+            "github.com/example/sqlite",
+        ),
+    ],
+)
 def test_package_search_parsers(service, monkeypatch, ecosystem, fixture, expected):
     handler = packages.HANDLERS[ecosystem]
     monkeypatch.setitem(handler.__globals__, "run", lambda *args: fixture)
@@ -63,28 +85,67 @@ def test_npm_and_brew_metadata(service, monkeypatch):
     npm = packages.HANDLERS["npm"]
     brew = packages.HANDLERS["brew"]
     monkeypatch.setattr(shutil, "which", lambda name: name)
-    monkeypatch.setitem(npm.__globals__, "run", lambda *args: json.dumps({
-        "dependencies": {"a": "^1.0"}, "peerDependencies": {"b": "^2"},
-        "homepage": "https://example.org/docs", "repository": {"url": "git+https://github.com/example/app.git"}}))
-    monkeypatch.setitem(brew.__globals__, "run", lambda *args: json.dumps({
-        "formulae": [{"tap": "homebrew/core", "dependencies": ["openssl@3"],
-                      "build_dependencies": ["cmake"], "homepage": "https://example.org/"}]}))
-    assert {row.kind for row in service.package_dependencies("svelte", "npm").dependencies} == {"runtime", "peer"}
+    monkeypatch.setitem(
+        npm.__globals__,
+        "run",
+        lambda *args: json.dumps(
+            {
+                "dependencies": {"a": "^1.0"},
+                "peerDependencies": {"b": "^2"},
+                "homepage": "https://example.org/docs",
+                "repository": {"url": "git+https://github.com/example/app.git"},
+            }
+        ),
+    )
+    monkeypatch.setitem(
+        brew.__globals__,
+        "run",
+        lambda *args: json.dumps(
+            {
+                "formulae": [
+                    {
+                        "tap": "homebrew/core",
+                        "dependencies": ["openssl@3"],
+                        "build_dependencies": ["cmake"],
+                        "homepage": "https://example.org/",
+                    }
+                ]
+            }
+        ),
+    )
+    assert {row.kind for row in service.package_dependencies("svelte", "npm").dependencies} == {
+        "runtime",
+        "peer",
+    }
     assert len(service.package_documentation("svelte", "npm").links) == 3
-    assert {row.name for row in service.package_dependencies("sqlite", "brew").dependencies} == {"openssl@3", "cmake"}
+    assert {row.name for row in service.package_dependencies("sqlite", "brew").dependencies} == {
+        "openssl@3",
+        "cmake",
+    }
     assert "https://formulae.brew.sh/formula/sqlite" in {
-        row.url for row in service.package_documentation("sqlite", "brew").links}
+        row.url for row in service.package_documentation("sqlite", "brew").links
+    }
 
 
 def test_local_port_manifest(service, tmp_path, monkeypatch):
     directory = tmp_path / "ports" / "sqlite3"
     directory.mkdir(parents=True)
-    (directory / "vcpkg.json").write_text(json.dumps({
-        "name": "sqlite3", "dependencies": ["zlib", {"name": "cmake", "host": True}],
-        "homepage": "https://sqlite.org/"}), encoding="utf-8")
+    (directory / "vcpkg.json").write_text(
+        json.dumps(
+            {
+                "name": "sqlite3",
+                "dependencies": ["zlib", {"name": "cmake", "host": True}],
+                "homepage": "https://sqlite.org/",
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setenv("VCPKG_ROOT", str(tmp_path))
     deps = service.package_dependencies("sqlite3", "vcpkg")
-    assert [(item.name, item.kind) for item in deps.dependencies] == [("zlib", "runtime"), ("cmake", "host")]
+    assert [(item.name, item.kind) for item in deps.dependencies] == [
+        ("zlib", "runtime"),
+        ("cmake", "host"),
+    ]
     assert service.package_documentation("sqlite3", "vcpkg").links[0].url == "https://sqlite.org/"
 
 
@@ -113,25 +174,48 @@ def test_real_pkgconfig_cli_and_mcp(service, tmp_path, monkeypatch):
     (folder / "fixture-dev-mcp.pc").write_text(
         "prefix=/usr\nurl=https://example.org/docs\nName: fixture-dev-mcp\n"
         "Description: Example package\nVersion: 1.0\nRequires: fixture-dependency >= 2\n"
-        "Libs: -L/usr/lib -lfixture\n", encoding="utf-8")
+        "Libs: -L/usr/lib -lfixture\n",
+        encoding="utf-8",
+    )
     (folder / "fixture-dependency.pc").write_text(
-        "Name: fixture-dependency\nDescription: Dependency\nVersion: 2.0\n"
-        "Libs: -ldependency\n", encoding="utf-8")
+        "Name: fixture-dependency\nDescription: Dependency\nVersion: 2.0\nLibs: -ldependency\n",
+        encoding="utf-8",
+    )
     monkeypatch.setenv("PKG_CONFIG_PATH", str(folder))
     monkeypatch.setenv("PKG_CONFIG_LIBDIR", str(folder))
-    result = subprocess.run([sys.executable, "-m", "dev_mcp", "packages", "search",
-                             "fixture-dev-mcp", "--ecosystem", "pkg-config", "--json"],
-                            capture_output=True, text=True, check=True, timeout=30)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "dev_mcp",
+            "packages",
+            "search",
+            "fixture-dev-mcp",
+            "--ecosystem",
+            "pkg-config",
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
     data = json.loads(result.stdout)
     assert data["packages"][0]["name"] == "fixture-dev-mcp"
     deps = service.package_dependencies("fixture-dev-mcp", "pkg-config")
     assert deps.dependencies[0].name == "fixture-dependency"
-    assert service.package_documentation("fixture-dev-mcp", "pkg-config").links[0].url == "https://example.org/docs"
+    assert (
+        service.package_documentation("fixture-dev-mcp", "pkg-config").links[0].url
+        == "https://example.org/docs"
+    )
 
     async def verify():
         async with Client(create_server(service)) as client:
-            response = await client.call_tool("search_packages", {"query": "fixture-dev-mcp", "ecosystem": "pkg-config"})
+            response = await client.call_tool(
+                "search_packages", {"query": "fixture-dev-mcp", "ecosystem": "pkg-config"}
+            )
             assert "fixture-dev-mcp" in str(response)
+
     asyncio.run(verify())
 
 

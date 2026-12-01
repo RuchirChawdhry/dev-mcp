@@ -26,12 +26,18 @@ def brew_package(result):
         return
     formula = formulae[0]
     if result.operation == "dependencies":
-        for field, kind in (("dependencies", "runtime"), ("build_dependencies", "build"),
-                            ("recommended_dependencies", "recommended"), ("optional_dependencies", "optional"),
-                            ("test_dependencies", "test")):
+        for field, kind in (
+            ("dependencies", "runtime"),
+            ("build_dependencies", "build"),
+            ("recommended_dependencies", "recommended"),
+            ("optional_dependencies", "optional"),
+            ("test_dependencies", "test"),
+        ):
             for name in formula.get(field) or []:
                 dep(result, name, kind=kind)
-        result.warnings.append("Formula metadata for the current Homebrew environment; no resolver or installation")
+        result.warnings.append(
+            "Formula metadata for the current Homebrew environment; no resolver or installation"
+        )
     else:
         link(result, "Homepage", formula.get("homepage"))
         if formula.get("tap") == "homebrew/core":

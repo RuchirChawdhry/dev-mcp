@@ -8,7 +8,9 @@ def npm_package(result):
     result.source = manager
     if result.operation == "search":
         if manager != "npm":
-            unsupported(result, "pnpm does not implement registry keyword search; install npm for search")
+            unsupported(
+                result, "pnpm does not implement registry keyword search; install npm for search"
+            )
             return
         rows = obj(run(manager, "search", "--json", "--searchlimit=20", "--", result.query))
         for row in rows:
@@ -24,7 +26,11 @@ def npm_package(result):
     if isinstance(data, list):
         data = data[-1]
     if result.operation == "dependencies":
-        for field, kind in (("dependencies", "runtime"), ("optionalDependencies", "optional"), ("peerDependencies", "peer")):
+        for field, kind in (
+            ("dependencies", "runtime"),
+            ("optionalDependencies", "optional"),
+            ("peerDependencies", "peer"),
+        ):
             for key, value in (data.get(field) or {}).items():
                 dep(result, key, value, kind)
     else:

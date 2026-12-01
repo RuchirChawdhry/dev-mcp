@@ -6,7 +6,20 @@ from pydantic import Field
 
 from .models import Model
 
-Ecosystem = Literal["python", "npm", "apt", "vcpkg", "conan", "pkg-config", "winget", "scoop", "brew", "dotnet", "luarocks", "go"]
+Ecosystem = Literal[
+    "python",
+    "npm",
+    "apt",
+    "vcpkg",
+    "conan",
+    "pkg-config",
+    "winget",
+    "scoop",
+    "brew",
+    "dotnet",
+    "luarocks",
+    "go",
+]
 Operation = Literal["search", "dependencies", "documentation"]
 
 

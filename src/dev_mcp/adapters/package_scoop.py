@@ -19,7 +19,11 @@ def scoop_package(result):
             if not table:
                 continue
             fields = row.split()
-            if len(fields) >= 3 and re.fullmatch(r"[\w.-]+", fields[0]) and not fields[0].startswith("-"):
+            if (
+                len(fields) >= 3
+                and re.fullmatch(r"[\w.-]+", fields[0])
+                and not fields[0].startswith("-")
+            ):
                 hit(result, fields[2] + "/" + fields[0], fields[1])
         if not table:
             partial(result, "No recognized Scoop search table; console output varies by version")
@@ -38,7 +42,9 @@ def scoop_package(result):
                 for name in item if isinstance(item, list) else [item]:
                     if isinstance(name, str):
                         dep(result, name, kind=kind)
-        result.warnings.append("Default manifest only; architecture-specific overrides are not resolved")
+        result.warnings.append(
+            "Default manifest only; architecture-specific overrides are not resolved"
+        )
     else:
         link(result, "Homepage", data.get("homepage"))
         if not result.links:

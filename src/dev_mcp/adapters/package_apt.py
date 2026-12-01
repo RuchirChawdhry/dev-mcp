@@ -20,7 +20,11 @@ def apt_package(result):
     paragraphs = text.split("\n\n")
     fields = {}
     for paragraph in paragraphs:
-        current = dict(line.split(": ", 1) for line in paragraph.splitlines() if ": " in line and not line.startswith(" "))
+        current = dict(
+            line.split(": ", 1)
+            for line in paragraph.splitlines()
+            if ": " in line and not line.startswith(" ")
+        )
         if current.get("Package") == result.query.split(":")[0]:
             fields = current
             break
@@ -34,7 +38,9 @@ def apt_package(result):
                 if value:
                     name, _, constraint = value.partition(" ")
                     dep(result, name, constraint or None, field.lower())
-        result.warnings.append("APT alternatives are preserved in constraint text; no resolver was run.")
+        result.warnings.append(
+            "APT alternatives are preserved in constraint text; no resolver was run."
+        )
     else:
         link(result, "Homepage", fields.get("Homepage"))
         if not result.links:
