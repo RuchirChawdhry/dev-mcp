@@ -8,6 +8,7 @@ from pathlib import Path
 from .agent_models import AgentContext, Profile, AgentTools, ContextSection, DocumentReference, Documentation, InstructionFile, Instructions, ToolHint
 from .models import Project
 from .inspection import capabilities
+from .execution import redact
 from .adapters.forge import target as forge_target
 from .adapters.copier import source_display
 
@@ -186,4 +187,23 @@ def profile_sections(project: Project, summary: str, instructions: Instructions,
         for item in instructions.files:
             sections.append(ContextSection(name="instruction:" + item.path,
                 text=f"Repository instruction excerpt ({item.path}; scope {item.scope}):\n{item.text}"))
+    return sections
+
+
+def task_sections(task: str, hits) -> list[ContextSection]:
+    if not task.strip() or len(task) > 500:
+        raise ValueError("Task must contain 1–500 characters")
+    sections = [ContextSection(name="task", text="Current requested task (caller-supplied): " + redact(task))]
+    if hits:
+        locations = []
+        seen = set()
+        for hit in hits:
+            key = (hit.path, hit.line)
+            if key in seen:
+                continue
+            seen.add(key)
+            # No raw source excerpts in the compact recovery context.
+            locations.append(f"{hit.path}:{hit.line}")
+        sections.append(ContextSection(name="task_locations", text="Lexical source candidates (verify before editing): " +
+            ", ".join(locations[:12])))
     return sections
