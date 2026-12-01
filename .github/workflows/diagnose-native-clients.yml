@@ -1,0 +1,45 @@
+name: Verify native client registration
+on:
+  push:
+    branches: [diagnostics/v09-native-client-registration]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          python-version: '3.12'
+      - run: uv sync --locked
+      - name: Install official client CLIs into temporary directory
+        run: |
+          npm install --prefix "$RUNNER_TEMP/client-probe" --no-audit --no-fund @openai/codex @anthropic-ai/claude-code
+      - name: Verify native clients recognize registrations
+        env:
+          CI: '1'
+          DISABLE_TELEMETRY: '1'
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+        run: |
+          set -eu
+          export PATH="$RUNNER_TEMP/client-probe/node_modules/.bin:$GITHUB_WORKSPACE/.venv/bin:$PATH"
+          export HOME="$RUNNER_TEMP/client-home"
+          export CODEX_HOME="$HOME/.codex"
+          export CLAUDE_CONFIG_DIR="$HOME/.claude"
+          export DEV_MCP_CONFIG="$HOME/dev-mcp.yml"
+          export DEV_MCP_REGISTRY="$HOME/registry.sqlite3"
+          mkdir -p "$HOME" "$CODEX_HOME" "$CLAUDE_CONFIG_DIR"
+          codex --version
+          claude --version
+          dev-mcp install codex --json
+          timeout 45 codex mcp get dev-mcp --json
+          dev-mcp install claude --json
+          timeout 60 claude mcp get dev-mcp
+          dev-mcp client verify codex --json
+          dev-mcp client verify claude --json
+          dev-mcp uninstall codex --json
+          dev-mcp uninstall claude --json
