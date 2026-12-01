@@ -1,10 +1,12 @@
 """Bounded, read-only CTRF and JUnit test-report inspection."""
 
 import json
+import os
 from pathlib import Path
 from xml.etree import ElementTree
 
 from .config import load_project
+from .discovery import SKIP
 from .execution import redact
 from .models import Project, TestFailure, TestReport, TestResults
 
@@ -119,4 +121,54 @@ def test_results(project: Project) -> TestResults:
         except (OSError, ValueError, TypeError, KeyError, AttributeError, ElementTree.ParseError) as exc:
             result.warnings.append(f"Cannot inspect {relative}: {type(exc).__name__}")
     result.reports.sort(key=lambda item: item.modified_at, reverse=True)
+    mark_freshness(project, result)
     return result
+
+
+SOURCE_EXTENSIONS = {
+    ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".svelte", ".vue",
+    ".c", ".cpp", ".cc", ".h", ".hpp", ".rs", ".go", ".kt", ".kts", ".java", ".cs",
+    ".toml", ".yml", ".yaml", ".json", ".html", ".css", ".scss", ".sql", ".cmake",
+}
+SKIP_REPORT_SCAN = SKIP | {"reports", "test-results", "playwright-report", "coverage", "ctrf", "screenshots"}
+MAX_SCAN_ENTRIES = 10000
+
+
+def mark_freshness(project: Project, results: TestResults) -> None:
+    if not results.reports:
+        return
+    report_paths = {(project.root / report.path).resolve() for report in results.reports}
+    sources: list[tuple[float, str]] = []
+    entries = 0
+    incomplete = False
+    def scan_error(exc):
+        nonlocal incomplete
+        incomplete = True
+    for directory, dirs, files in os.walk(project.root, followlinks=False, onerror=scan_error):
+        base = Path(directory)
+        entries += len(dirs) + len(files)
+        if entries > MAX_SCAN_ENTRIES:
+            incomplete = True
+            break
+        dirs[:] = sorted(name for name in dirs if name not in SKIP_REPORT_SCAN
+                         and not name.startswith(".") and not (base / name).is_symlink()
+                         and not getattr(base / name, "is_junction", lambda: False)())
+        for name in files:
+            path = base / name
+            if path.suffix.lower() not in SOURCE_EXTENSIONS and name != "CMakeLists.txt":
+                continue
+            if path.is_symlink() or path in report_paths or name in {
+                "benchmarks.json", "coverage.json", "report.json", "package-lock.json",
+            }:
+                continue
+            try:
+                sources.append((path.stat().st_mtime, path.relative_to(project.root).as_posix()))
+            except OSError:
+                incomplete = True
+    sources.sort(reverse=True)
+    for report in results.reports:
+        newer = [name for modified, name in sources if modified > report.modified_at]
+        report.newer_sources = newer[:20]
+        report.freshness = "stale" if newer else ("unknown" if incomplete or not sources else "fresh")
+    if incomplete:
+        results.warnings.append("Source scan incomplete; freshness may be unknown")
