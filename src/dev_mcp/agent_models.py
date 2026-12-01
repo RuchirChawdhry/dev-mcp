@@ -78,3 +78,20 @@ class RestoredContext(AdapterResult):
     snapshot_found: bool = False
     saved_at: float | None = None
     changed_instructions: list[str] = Field(default_factory=list)
+
+
+class HookConfiguration(Model):
+    client: AgentClient
+    path: str
+    settings: dict
+    instructions: list[str] = Field(default_factory=list)
+
+
+class AgentDiagnostic(Model):
+    name: str
+    status: Literal["ok", "warning", "unknown"]
+    detail: str
+
+
+class AgentDiagnostics(AdapterResult):
+    checks: list[AgentDiagnostic] = Field(default_factory=list)
