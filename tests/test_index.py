@@ -57,7 +57,9 @@ def test_ranked_retrieval_and_scope(service, make_project):
     second = make_project("second-index")
     third = make_project("unregistered-index")
     for root, token in ((first, "alpha"), (second, "beta"), (third, "gamma")):
-        (root / "logic.py").write_text(f"def common_identifier():\n    return '{token} transfer'\n", encoding="utf-8")
+        (root / "logic.py").write_text(
+            f"def common_identifier():\n    return '{token} transfer'\n", encoding="utf-8"
+        )
     a = service.register_project(str(first))
     b = service.register_project(str(second))
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -106,10 +108,19 @@ def test_symbols_references_and_related_tests(service, make_project):
     hits = service.search_symbols(str(root), "download_file").hits
     assert hits[0].qualified_name == "Engine.download_file"
     assert hits[0].method == "ast" and hits[0].line == 4 and hits[0].end_line == 5
-    assert {hit.name for hit in service.search_symbols(str(root), kind="component").hits} == {"Dashboard", "Panel"}
-    assert {hit.name for hit in service.search_symbols(str(root), kind="type").hits} == {"TransferId", "JobId"}
+    assert {hit.name for hit in service.search_symbols(str(root), kind="component").hits} == {
+        "Dashboard",
+        "Panel",
+    }
+    assert {hit.name for hit in service.search_symbols(str(root), kind="type").hits} == {
+        "TransferId",
+        "JobId",
+    }
     assert service.search_symbols(str(root), kind="interface").hits[0].name == "Transfer"
-    assert {hit.name for hit in service.search_symbols(str(root), kind="test").hits} == {"test_download", "download UI"}
+    assert {hit.name for hit in service.search_symbols(str(root), kind="test").hits} == {
+        "test_download",
+        "download UI",
+    }
     refs = service.find_references(str(root), "download_file")
     assert len(refs.hits) == 3
     assert not any("download_file_extra" in hit.snippet for hit in refs.hits)
@@ -145,9 +156,11 @@ def test_git_ignored_excluded_and_symlink_sources(service, make_project, tmp_pat
 
 def test_foreground_watcher(service, make_project):
     root = make_project("watch-index")
+
     def change():
         time.sleep(0.5)
         (root / "watched.py").write_text("def watched_event(): pass\n", encoding="utf-8")
+
     with ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(change)
         result = service.index_watch(str(root), seconds=2)
@@ -166,14 +179,22 @@ def test_cli_and_mcp_search(service, make_project):
 
     root = make_project("search-api")
     (root / "one.py").write_text("def api_marker(): pass\n", encoding="utf-8")
-    cli = subprocess.run([sys.executable, "-m", "dev_mcp", "search", "symbols",
-                          str(root), "api_marker", "--json"], capture_output=True, text=True,
-                         check=True, timeout=30)
+    cli = subprocess.run(
+        [sys.executable, "-m", "dev_mcp", "search", "symbols", str(root), "api_marker", "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
     expected = json.loads(cli.stdout)
     assert expected["hits"][0]["name"] == "api_marker"
+
     async def verify():
         async with Client(create_server(service)) as client:
-            result = await client.call_tool("search_symbols", {"project": str(root), "query": "api_marker"})
+            result = await client.call_tool(
+                "search_symbols", {"project": str(root), "query": "api_marker"}
+            )
             assert "api_marker" in str(result)
             assert expected["hits"][0]["project_id"] in str(result)
+
     asyncio.run(verify())

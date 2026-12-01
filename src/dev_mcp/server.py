@@ -2,7 +2,14 @@ import asyncio
 
 from fastmcp import FastMCP
 
-from .index_models import CodeSearch, IndexRefresh, IndexStats, ReferenceSearch, SymbolSearch, WatchResult
+from .index_models import (
+    CodeSearch,
+    IndexRefresh,
+    IndexStats,
+    ReferenceSearch,
+    SymbolSearch,
+    WatchResult,
+)
 from .models import ExecutionResult
 from .service import DevelopmentService
 
@@ -82,26 +89,41 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.index_watch, project, seconds)
 
     @server.tool
-    async def search_code(project: str, query: str, limit: int = 20, refresh_index: bool = True) -> CodeSearch:
+    async def search_code(
+        project: str, query: str, limit: int = 20, refresh_index: bool = True
+    ) -> CodeSearch:
         """Search code with BM25 ranking, snippets and source ranges."""
         return await asyncio.to_thread(service.search_code, project, query, limit, refresh_index)
 
     @server.tool
-    async def search_symbols(project: str, query: str = "", kind: str | None = None,
-                             limit: int = 30, refresh_index: bool = True) -> SymbolSearch:
+    async def search_symbols(
+        project: str,
+        query: str = "",
+        kind: str | None = None,
+        limit: int = 30,
+        refresh_index: bool = True,
+    ) -> SymbolSearch:
         """Search AST or heuristic source definitions by name and kind."""
-        return await asyncio.to_thread(service.search_symbols, project, query, kind, limit, refresh_index)
+        return await asyncio.to_thread(
+            service.search_symbols, project, query, kind, limit, refresh_index
+        )
 
     @server.tool
-    async def find_references(project: str, identifier: str, limit: int = 50,
-                              refresh_index: bool = True) -> ReferenceSearch:
+    async def find_references(
+        project: str, identifier: str, limit: int = 50, refresh_index: bool = True
+    ) -> ReferenceSearch:
         """Return lexical identifier matches with line locations."""
-        return await asyncio.to_thread(service.find_references, project, identifier, limit, refresh_index)
+        return await asyncio.to_thread(
+            service.find_references, project, identifier, limit, refresh_index
+        )
 
     @server.tool
-    async def find_related_tests(project: str, identifier: str, limit: int = 50,
-                                 refresh_index: bool = True) -> ReferenceSearch:
+    async def find_related_tests(
+        project: str, identifier: str, limit: int = 50, refresh_index: bool = True
+    ) -> ReferenceSearch:
         """Return candidate tests mentioning an identifier, not coverage results."""
-        return await asyncio.to_thread(service.find_related_tests, project, identifier, limit, refresh_index)
+        return await asyncio.to_thread(
+            service.find_related_tests, project, identifier, limit, refresh_index
+        )
 
     return server

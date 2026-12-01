@@ -15,22 +15,27 @@ def indexed_fixture(service, make_project):
 
 
 def test_full_index_baseline(benchmark, service, indexed_fixture):
-    result = benchmark.pedantic(service.index_refresh, args=(indexed_fixture, True),
-                                rounds=3, iterations=1)
+    result = benchmark.pedantic(
+        service.index_refresh, args=(indexed_fixture, True), rounds=3, iterations=1
+    )
     assert result.stats.files >= 100
 
 
 def test_incremental_index_baseline(benchmark, service, indexed_fixture):
     service.index_refresh(indexed_fixture)
-    result = benchmark.pedantic(service.index_refresh, args=(indexed_fixture,),
-                                rounds=5, iterations=1)
+    result = benchmark.pedantic(
+        service.index_refresh, args=(indexed_fixture,), rounds=5, iterations=1
+    )
     assert result.updated == result.added == 0
     assert result.unchanged >= 100
 
 
 def test_bm25_retrieval_baseline(benchmark, service, indexed_fixture):
     service.index_refresh(indexed_fixture)
-    result = benchmark.pedantic(service.search_code,
-                                args=(indexed_fixture, "download progress", 20, False),
-                                rounds=10, iterations=1)
+    result = benchmark.pedantic(
+        service.search_code,
+        args=(indexed_fixture, "download progress", 20, False),
+        rounds=10,
+        iterations=1,
+    )
     assert len(result.hits) == 20
