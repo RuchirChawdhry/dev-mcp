@@ -10,7 +10,7 @@ max_depth: 4
 max_projects: 200
 ```
 
-Add a workspace via `dev-mcp config add-workspace /home/me/projects`. ruamel.yaml preserves existing comments when editing. Pydantic rejects unknown or invalid fields. Concurrent configuration writes are not coordinated in v0.1; make config changes from one process at a time.
+Add a workspace via `dev-mcp config add-workspace /home/me/projects`. ruamel.yaml preserves existing comments when editing. Pydantic rejects unknown or invalid fields. Concurrent configuration writes are not coordinated; make config changes from one process at a time.
 
 Optional project manifest .dev-mcp.yml:
 
@@ -28,4 +28,4 @@ documentation:
   - http://git.local/api/swagger
 ```
 
-Project capabilities are inferred from recognized manifests and literal Taskfile declarations. Explicit task mappings only resolve to discovered non-internal tasks. Included or dynamically generated tasks are reported but not expanded. Do not store credentials in configuration. Paths and project metadata may appear in tool output.
+Task discovery follows bounded local includes, namespaces, aliases and flattened includes without evaluating templates or executing tasks. Optional missing includes are ignored; cycles, ambiguous conflicts, remote includes and paths outside the workspace are reported. Capability mappings prefer exact task names, recognized synonyms and aliases, then unique namespaced matches; explicit configuration overrides these. The evidence field identifies the selected task, source and reason. Ambiguous matches are not selected. Dynamic declarations are not expanded. Do not store credentials in configuration. Paths and project metadata may appear in tool output.

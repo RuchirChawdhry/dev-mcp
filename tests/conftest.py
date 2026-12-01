@@ -24,7 +24,9 @@ def make_project(tmp_path):
         )
         (root / "Taskfile.yml").write_text(
             "version: '3'\ntasks:\n  check:\n    desc: Check project\n"
-            "    cmds: [exit 99]\n  private:\n    internal: true\n", encoding="utf-8"
+            "    cmds: [exit 99]\n  private:\n    internal: true\n",
+            encoding="utf-8",
         )
         return root.resolve()
+
     return create

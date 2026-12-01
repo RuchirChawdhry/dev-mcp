@@ -34,9 +34,12 @@ class DevelopmentService:
         depth = self.config.max_depth if max_depth is None else max_depth
         if not 0 <= depth <= 12:
             raise ValueError("max_depth must be 0–12")
-        roots = [Path(path)] if path else [
-            resolve_config_path(item, self.configuration) for item in self.config.workspaces
-        ] or [Path.cwd()]
+        roots = (
+            [Path(path)]
+            if path
+            else [resolve_config_path(item, self.configuration) for item in self.config.workspaces]
+            or [Path.cwd()]
+        )
         output = DiscoveryResult(projects=[])
         seen: set[str] = set()
         for root in roots:
@@ -80,7 +83,12 @@ class DevelopmentService:
     def resolve(self, project: str | None) -> Project:
         if project is None:
             return inspect_project(find_root(Path.cwd()))
-        if project.startswith((".", "~")) or "/" in project or "\\" in project or Path(project).is_absolute():
+        if (
+            project.startswith((".", "~"))
+            or "/" in project
+            or "\\" in project
+            or Path(project).is_absolute()
+        ):
             return inspect_project(find_root(Path(project)))
         # Registered names/IDs are resolved before bare relative paths.
         try:
@@ -123,8 +131,11 @@ class DevelopmentService:
         for executable in ("git", "task", "uv"):
             path = executable_path(executable)
             checks.append(
-                Diagnostic(name=executable, status="ok" if path else "warning",
-                           detail=str(path) if path else "Not installed; related capabilities are limited")
+                Diagnostic(
+                    name=executable,
+                    status="ok" if path else "warning",
+                    detail=str(path) if path else "Not installed; related capabilities are limited",
+                )
             )
         try:
             self.registry.list()

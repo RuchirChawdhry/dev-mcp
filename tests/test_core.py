@@ -63,7 +63,9 @@ def test_duplicate_names_and_live_refresh(service, make_project):
 
 def test_configuration_roundtrip(service, tmp_path):
     path = service.configuration
-    path.write_text("# Preserve this comment\nschema_version: 1\nworkspaces: []\n", encoding="utf-8")
+    path.write_text(
+        "# Preserve this comment\nschema_version: 1\nworkspaces: []\n", encoding="utf-8"
+    )
     root = tmp_path / "workspace"
     root.mkdir()
     service.add_workspace(str(root))
@@ -109,8 +111,17 @@ def test_git_worktrees(service, tmp_path):
     root = tmp_path / "repo"
     root.mkdir()
     git("init", cwd=root)
-    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-        "commit", "--allow-empty", "-m", "initial", cwd=root)
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "initial",
+        cwd=root,
+    )
     worktree = tmp_path / "worktree"
     git("worktree", "add", "-b", "test-worktree", str(worktree), cwd=root)
     a = service.register_project(str(root))
@@ -127,7 +138,9 @@ def test_git_worktrees(service, tmp_path):
 def test_cli_json(service, make_project):
     root = make_project("cli")
     result = subprocess.run(
-        [sys.executable, "-m", "dev_mcp", "project", "context",
-         str(root), "--json"], capture_output=True, text=True, check=True,
+        [sys.executable, "-m", "dev_mcp", "project", "context", str(root), "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert json.loads(result.stdout)["name"] == "cli"

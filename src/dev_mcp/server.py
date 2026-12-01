@@ -14,10 +14,18 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         ),
     )
     for method in (
-        service.discover_projects, service.list_projects, service.register_project,
-        service.unregister_project, service.add_workspace, service.project_context,
-        service.project_capabilities, service.project_structure, service.list_tasks,
-        service.git_status, service.doctor, service.context_summary,
+        service.discover_projects,
+        service.list_projects,
+        service.register_project,
+        service.unregister_project,
+        service.add_workspace,
+        service.project_context,
+        service.project_capabilities,
+        service.project_structure,
+        service.list_tasks,
+        service.git_status,
+        service.doctor,
+        service.context_summary,
     ):
         server.tool(method)
     return server

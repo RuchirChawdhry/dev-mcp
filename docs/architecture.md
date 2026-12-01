@@ -6,4 +6,4 @@ Discovery recognizes Git checkouts, worktrees, explicit project manifests, Copie
 
 Trust boundary: the local stdio client has access to the user's filesystem. Registration does not sandbox paths or authorize future code execution. Static discovery does not run project commands. Git status uses Git with fsmonitor disabled and optional locks off. No arbitrary execution or network tools are included. Do not expose the server publicly.
 
-v0.2 will introduce controlled project runner execution and results. v0.3 will add incremental indexing and BM25. Framework-specific runtime inspection must run in the selected project's environment, not Dev MCP's environment. Broader throughput measurement requires a controlled agent benchmark with and without this tool.
+v0.2 hardens discovery and validation. Controlled runner execution and incremental indexing remain subsequent milestones. Framework-specific runtime inspection must run in the selected project's environment, not Dev MCP's environment. Broader throughput measurement requires a controlled agent benchmark with and without this tool.

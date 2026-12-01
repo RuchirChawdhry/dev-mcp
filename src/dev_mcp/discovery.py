@@ -8,10 +8,27 @@ from .config import PROJECT_CONFIG, load_project, read_yaml
 from .models import DiscoveryResult, GitIdentity, Project
 
 MARKERS = (
-    PROJECT_CONFIG, ".copier-answers.yml", "Taskfile.yml", "Taskfile.yaml",
-    "taskfile.yml", "taskfile.yaml", "pyproject.toml", "package.json",
-    "CMakeLists.txt", "Cargo.toml", "build.gradle", "build.gradle.kts",
-    "go.mod", "pom.xml", "Justfile", "justfile", ".git",
+    PROJECT_CONFIG,
+    ".copier-answers.yml",
+    "Taskfile.yml",
+    "Taskfile.yaml",
+    "taskfile.yml",
+    "taskfile.yaml",
+    "Taskfile.dist.yml",
+    "Taskfile.dist.yaml",
+    "taskfile.dist.yml",
+    "taskfile.dist.yaml",
+    "pyproject.toml",
+    "package.json",
+    "CMakeLists.txt",
+    "Cargo.toml",
+    "build.gradle",
+    "build.gradle.kts",
+    "go.mod",
+    "pom.xml",
+    "Justfile",
+    "justfile",
+    ".git",
 )
 SKIP = {".git", ".venv", "node_modules", "vendor", "dist", "build", "target", "__pycache__"}
 MAX_SCAN_DIRS = 10000
@@ -101,8 +118,12 @@ def inspect_project(root: Path) -> Project:
             if "manifest_version" in extension:
                 stacks.add("browser-extension")
     for marker, stack in {
-        "CMakeLists.txt": "cmake", "Cargo.toml": "rust", "go.mod": "go",
-        "build.gradle": "gradle", "build.gradle.kts": "gradle-kotlin", "pom.xml": "maven",
+        "CMakeLists.txt": "cmake",
+        "Cargo.toml": "rust",
+        "go.mod": "go",
+        "build.gradle": "gradle",
+        "build.gradle.kts": "gradle-kotlin",
+        "pom.xml": "maven",
     }.items():
         if marker in found:
             stacks.add(stack)
@@ -111,10 +132,17 @@ def inspect_project(root: Path) -> Project:
     if not isinstance(answers, dict):
         raise ValueError(f"Expected YAML mapping in {answers_path}")
     return Project(
-        id=identity(root), name=config.name or name, root=root,
-        stacks=sorted(stacks), manifests=found, git=git_identity(root),
-        template_source=answers.get("_src_path"), template_version=answers.get("_commit"),
-        features={k: v for k, v in answers.items() if k.startswith("enable_") and isinstance(v, bool)},
+        id=identity(root),
+        name=config.name or name,
+        root=root,
+        stacks=sorted(stacks),
+        manifests=found,
+        git=git_identity(root),
+        template_source=answers.get("_src_path"),
+        template_version=answers.get("_commit"),
+        features={
+            k: v for k, v in answers.items() if k.startswith("enable_") and isinstance(v, bool)
+        },
         documentation=config.documentation,
     )
 
@@ -141,9 +169,12 @@ def discover(path: Path, max_depth: int, max_projects: int) -> DiscoveryResult:
             if depth < max_depth:
                 children = sorted(directory.iterdir(), reverse=True)
                 queue.extend(
-                    (child, depth + 1, inside) for child in children
-                    if child.name not in SKIP and not child.name.startswith(".")
-                    and not child.is_symlink() and child.is_dir()
+                    (child, depth + 1, inside)
+                    for child in children
+                    if child.name not in SKIP
+                    and not child.name.startswith(".")
+                    and not child.is_symlink()
+                    and child.is_dir()
                     and not getattr(child, "is_junction", lambda: False)()
                 )
         except (OSError, ValueError, TypeError) as exc:

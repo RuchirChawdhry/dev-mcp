@@ -22,9 +22,11 @@ for group in (projects, project_app, tasks, git, context, config):
 
 
 def emit(value: BaseModel | list[BaseModel], as_json: bool) -> None:
-    data = value.model_dump(mode="json") if isinstance(value, BaseModel) else [
-        item.model_dump(mode="json") for item in value
-    ]
+    data = (
+        value.model_dump(mode="json")
+        if isinstance(value, BaseModel)
+        else [item.model_dump(mode="json") for item in value]
+    )
     if as_json:
         print(json.dumps(data, ensure_ascii=True, indent=2))
     else:
@@ -54,8 +56,13 @@ def serve():
 
 
 @app.command
-def discover(path: str | None = None, *, max_depth: int | None = None, register: bool = False,
-             json: bool = False):
+def discover(
+    path: str | None = None,
+    *,
+    max_depth: int | None = None,
+    register: bool = False,
+    json: bool = False,
+):
     """Discover projects without executing project commands."""
     invoke(DevelopmentService.discover_projects, json, path, max_depth, register)
 
@@ -105,8 +112,9 @@ def project_capabilities(project: str | None = None, *, json: bool = False):
 
 
 @project_app.command(name="structure")
-def project_structure(project: str | None = None, *, max_depth: int = 2, limit: int = 100,
-                      json: bool = False):
+def project_structure(
+    project: str | None = None, *, max_depth: int = 2, limit: int = 100, json: bool = False
+):
     """Inspect bounded project structure."""
     invoke(DevelopmentService.project_structure, json, project, max_depth, limit)
 

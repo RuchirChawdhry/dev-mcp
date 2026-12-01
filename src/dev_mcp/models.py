@@ -53,6 +53,8 @@ class TaskInfo(Model):
     name: str
     description: str = ""
     internal: bool = False
+    source: str | None = None
+    aliases: list[str] = Field(default_factory=list)
 
 
 class TaskInventory(Model):
@@ -60,12 +62,20 @@ class TaskInventory(Model):
     source: str | None = None
     tasks: list[TaskInfo] = Field(default_factory=list)
     includes: list[str] = Field(default_factory=list)
+    truncated: bool = False
     warnings: list[str] = Field(default_factory=list)
+
+
+class CapabilityEvidence(Model):
+    task: str
+    source: str | None = None
+    inferred_by: Literal["exact", "synonym", "alias", "namespace", "configured"]
 
 
 class Capabilities(Model):
     project_id: str
     operations: dict[str, str]
+    evidence: dict[str, CapabilityEvidence] = Field(default_factory=dict)
     git: bool
     stacks: list[str]
     warnings: list[str] = Field(default_factory=list)

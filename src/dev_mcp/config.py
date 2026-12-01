@@ -12,7 +12,11 @@ PROJECT_CONFIG = ".dev-mcp.yml"
 
 def config_path() -> Path:
     override = os.environ.get("DEV_MCP_CONFIG")
-    return Path(override).expanduser().resolve() if override else user_config_path("dev-mcp") / "config.yml"
+    return (
+        Path(override).expanduser().resolve()
+        if override
+        else user_config_path("dev-mcp") / "config.yml"
+    )
 
 
 def read_yaml(path: Path):
@@ -69,7 +73,9 @@ def add_workspace(workspace: Path, path: Path | None = None) -> ConfigResult:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = None
     try:
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as stream:
             temp = Path(stream.name)
             yaml.dump(data, stream)
         temp.replace(path)

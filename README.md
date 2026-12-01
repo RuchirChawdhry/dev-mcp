@@ -7,7 +7,7 @@ Standalone local development intelligence for humans, scripts and AI agents. One
 During development, from this repository:
 
 ```sh
-uv sync
+uv sync --locked
 uv run dev-mcp --help
 uv run dev-mcp doctor --json
 uv run dev-mcp discover ~/projects --register --json
@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.1.0"`. The package is not yet published to PyPI.
+After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.2.0"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -41,7 +41,7 @@ See [configuration](docs/configuration.md), [commands and tools](docs/commands.m
 Install the repository's Git pre-commit hook once per checkout:
 
 ```sh
-uv sync
+uv sync --locked
 uv run pre-commit install
 ```
 
@@ -50,14 +50,16 @@ The hook runs `uv run ruff check --fix --force-exclude` on staged Python files. 
 Run the hook manually across tracked files with `uv run pre-commit run --all-files`.
 
 ```sh
+uv lock --check
 uv run ruff check .
+uv run ruff format --check .
 # Format changes with: uv run ruff format .
-uv run pytest --ctrf report.json --benchmark-json=benchmarks.json
+uv run pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp
 uv build
 ```
 
-The benchmark suite measures synthetic project discovery and context lookup, not agentic throughput yet.
+The benchmark suite measures synthetic project discovery and context lookup, not agentic throughput yet. See [measured baselines](docs/performance.md).
 
-## Scope of v0.1
+## Scope of v0.2
 
-Static discovery and metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. No task execution, arbitrary shell tool, project source rewriting, indexing, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
+Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. No task execution, arbitrary shell tool, project source rewriting, indexing, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
