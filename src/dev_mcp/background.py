@@ -192,9 +192,12 @@ def discovery_path(path, roots):
     for root in roots:
         if path.is_relative_to(root):
             relative = path.relative_to(root)
-            return not any(
-                part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts
-            ) and path.resolve() == path
+            return (
+                not any(
+                    part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts
+                )
+                and path.resolve() == path
+            )
     return False
 
 
@@ -202,10 +205,13 @@ def discovery_path(path, roots):
 def has_descendants(service, project_id, relative):
     prefix = relative.as_posix() + "/"
     with service.index.connect() as db:
-        return db.execute(
-            "SELECT 1 FROM files WHERE project_id=? AND substr(path,1,?)=? LIMIT 1",
-            (project_id, len(prefix), prefix),
-        ).fetchone() is not None
+        return (
+            db.execute(
+                "SELECT 1 FROM files WHERE project_id=? AND path>=? AND path<? LIMIT 1",
+                (project_id, prefix, relative.as_posix() + "0"),
+            ).fetchone()
+            is not None
+        )
 
 
 # Route notifications to the nearest Git root, refreshing policy only on reconciliation.
@@ -238,9 +244,9 @@ def changed_projects(service, roots, projects, changes):
                 part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts
             ):
                 pass
-            elif path.is_dir() or (change == 3 and has_descendants(
-                service, projects[root]["ID"], relative
-            )):
+            elif path.is_dir() or (
+                change == 3 and has_descendants(service, projects[root]["ID"], relative)
+            ):
                 reconcile.add(root)
             elif relative.parts:
                 grouped.setdefault(root, set()).add(relative.as_posix())

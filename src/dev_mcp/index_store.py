@@ -54,6 +54,21 @@ CREATE TABLE IF NOT EXISTS project_analysis (
 CREATE TABLE IF NOT EXISTS service_state (
     name TEXT PRIMARY KEY, heartbeat REAL NOT NULL, detail TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS analysis_cache (
+    id INTEGER PRIMARY KEY, digest TEXT NOT NULL, language TEXT NOT NULL,
+    path TEXT NOT NULL, version TEXT NOT NULL, payload TEXT NOT NULL,
+    UNIQUE(digest,language,path,version)
+);
+CREATE INDEX IF NOT EXISTS files_digest_path ON files(digest,language,path);
+CREATE TRIGGER IF NOT EXISTS analysis_cache_delete AFTER DELETE ON files BEGIN
+    DELETE FROM analysis_cache WHERE digest=old.digest AND language=old.language AND path=old.path
+    AND NOT EXISTS(SELECT 1 FROM files WHERE digest=old.digest AND language=old.language AND path=old.path);
+END;
+CREATE TRIGGER IF NOT EXISTS analysis_cache_update AFTER UPDATE OF digest ON files
+WHEN old.digest != new.digest BEGIN
+    DELETE FROM analysis_cache WHERE digest=old.digest AND language=old.language AND path=old.path
+    AND NOT EXISTS(SELECT 1 FROM files WHERE digest=old.digest AND language=old.language AND path=old.path);
+END;
 CREATE TABLE IF NOT EXISTS index_migrations (name TEXT PRIMARY KEY);
 
 

@@ -257,3 +257,72 @@ def test_continuous_service_refresh(service, git_project, binary):
             child.terminate()
             child.wait(timeout=30)
     assert not status(service).active
+
+
+# A changed-file batch must never enumerate the entire Git inventory.
+def test_catalog_path_delta(service, git_project, binary, monkeypatch):
+    from dev_mcp.background import catalog_projects, changed_projects, dispatch_catalog
+
+    roots = [git_project.parent]
+    initial = catalog_projects(service, roots)
+    assert dispatch_catalog(service, binary, initial)
+    projects = {Path(item["Root"]): item for item in initial}
+    path = git_project / "logic.py"
+    path.write_text("def delta_only(): pass\n", encoding="utf-8")
+
+    # Reject any workspace rediscovery or policy parsing for a normal edit.
+    def unexpected(*args, **kwargs):
+        pytest.fail("Unexpected workspace discovery or YAML reload")
+
+    monkeypatch.setattr("dev_mcp.background.catalog_projects", unexpected)
+    monkeypatch.setattr("dev_mcp.background.load_project", unexpected)
+    pending = changed_projects(service, roots, projects, {(2, str(path))})
+    assert pending[0]["Paths"] == ["logic.py"]
+    assert dispatch_catalog(service, binary, pending)
+    assert service.search_code(str(git_project), "delta_only", refresh_index=False).hits
+    assert not service.search_code(str(git_project), "indexed", refresh_index=False).hits
+
+
+# Cache identical parser inputs across projects without sharing their symbol rows.
+def test_analysis_cache_cross_project(service, git_project, binary, monkeypatch):
+    from dev_mcp import worker
+
+    peer = git_project.parent / "peer"
+    peer.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=peer, check=True)
+    (peer / "logic.py").write_bytes((git_project / "logic.py").read_bytes())
+    assert catalog_once(service, binary, [git_project.parent])
+    original = worker.analyze
+    calls = []
+
+    # Count actual parser calls rather than relying on elapsed time.
+    def counted(language, path, text, js_worker=None):
+        calls.append(path)
+        return original(language, path, text, js_worker)
+
+    monkeypatch.setattr(worker, "analyze", counted)
+    drain(service.index, "python", once=True)
+    assert calls.count("logic.py") == 1
+    assert service.search_symbols(str(peer), "indexed", refresh_index=False).hits
+    assert service.search_symbols(str(git_project), "indexed", refresh_index=False).hits
+
+
+# Keep FTS records for unchanged chunks when a single chunk changes.
+def test_catalog_preserves_chunks(service, git_project, binary):
+    path = git_project / "logic.py"
+    path.write_text("def first(): pass\n" + "# stable\n" * 85, encoding="utf-8")
+    assert catalog_once(service, binary, [git_project.parent])
+    with service.index.connect(write=True) as db:
+        db.execute("CREATE TABLE chunk_audit(action TEXT,line INTEGER)")
+        db.execute(
+            "CREATE TRIGGER audit_chunk_update AFTER UPDATE ON chunks "
+            "BEGIN INSERT INTO chunk_audit VALUES('update',new.line); END"
+        )
+        db.execute(
+            "CREATE TRIGGER audit_chunk_delete AFTER DELETE ON chunks "
+            "BEGIN INSERT INTO chunk_audit VALUES('delete',old.line); END"
+        )
+    path.write_text("def other(): pass\n" + "# stable\n" * 85, encoding="utf-8")
+    assert catalog_once(service, binary, [git_project.parent])
+    with service.index.connect() as db:
+        assert [tuple(row) for row in db.execute("SELECT * FROM chunk_audit")] == [("update", 1)]

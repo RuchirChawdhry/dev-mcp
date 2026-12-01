@@ -2,12 +2,15 @@
 
 import argparse
 import ast
+import hashlib
 import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from .index_store import IndexStore
@@ -197,8 +200,60 @@ def claim(store, worker):
         return {**dict(row), "lease": lease}, text
 
 
+# Bind cached structural results to the parser implementation and installed engine versions.
+def cache_version(worker, js_worker):
+    digest = hashlib.sha256()
+    digest.update(sys.version.encode())
+    for path in (Path(__file__), Path(python_symbols.__code__.co_filename)):
+        digest.update(path.read_bytes())
+    try:
+        if worker == "cpp":
+            for package in ("tree-sitter", "tree-sitter-c", "tree-sitter-cpp"):
+                digest.update(version(package).encode())
+        elif worker == "javascript":
+            if not js_worker:
+                return None
+            entry = Path(js_worker)
+            for path in (entry, entry.parent / "package-lock.json"):
+                digest.update(path.read_bytes())
+            digest.update(subprocess.check_output(["node", "--version"], timeout=5))
+        elif worker == "powershell":
+            # Include installed module versions; skip caching if the engine is unavailable.
+            digest.update((ASSETS / "powershell.ps1").read_bytes())
+            digest.update(
+                subprocess.check_output(
+                    [
+                        "pwsh",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        "$PSVersionTable.PSVersion; Get-Module -ListAvailable PSScriptAnalyzer | "
+                        "Select-Object Name,Version,Path | ConvertTo-Json -Compress",
+                    ],
+                    timeout=15,
+                )
+            )
+        elif worker != "python":
+            return None
+    except (OSError, PackageNotFoundError, subprocess.SubprocessError):
+        return None
+    return digest.hexdigest()
+
+
+# Retrieve a reusable parser result without conflating project-specific file records.
+def cached_result(store, job, parser_version):
+    if parser_version is None:
+        return None
+    with store.connect() as db:
+        row = db.execute(
+            "SELECT payload FROM analysis_cache WHERE digest=? AND language=? AND path=? AND version=?",
+            (job["digest"], job["language"], job["path"], parser_version),
+        ).fetchone()
+    return json.loads(row[0]) if row else None
+
+
 # Publish only if the catalog still points at the analyzed digest.
-def publish(store, job, state, detail="", result=None):
+def publish(store, job, state, detail="", result=None, parser_version=None):
     with store.connect(write=True) as db:
         live = db.execute(
             "SELECT digest,state,updated_at FROM analysis_jobs WHERE file_id=?", (job["file_id"],)
@@ -240,6 +295,24 @@ def publish(store, job, state, detail="", result=None):
                 "INSERT OR REPLACE INTO analysis_details VALUES(?,?,?,?)",
                 (job["file_id"], job["digest"], result["engine"], json.dumps(payload)),
             )
+        if result is not None and state == "done" and parser_version:
+            cached = json.dumps(
+                {
+                    "engine": result["engine"],
+                    "symbols": [symbol.model_dump() for symbol in symbols],
+                    **payload,
+                }
+            )
+            if len(cached.encode()) <= 4 * 1024 * 1024:
+                db.execute(
+                    "INSERT OR IGNORE INTO analysis_cache(digest,language,path,version,payload) "
+                    "VALUES(?,?,?,?,?)",
+                    (job["digest"], job["language"], job["path"], parser_version, cached),
+                )
+                db.execute(
+                    "DELETE FROM analysis_cache WHERE id IN "
+                    "(SELECT id FROM analysis_cache ORDER BY id DESC LIMIT -1 OFFSET 4096)"
+                )
         db.execute(
             "UPDATE analysis_jobs SET state=?,detail=?,updated_at=? WHERE file_id=?",
             (state, detail[:300], time.time(), job["file_id"]),
@@ -249,6 +322,7 @@ def publish(store, job, state, detail="", result=None):
 
 # Process jobs until the queue is empty or the service stops.
 def drain(store, worker, js_worker=None, once=False):
+    parser_version = cache_version(worker, js_worker)
     while True:
         item = claim(store, worker)
         if item is None:
@@ -258,8 +332,10 @@ def drain(store, worker, js_worker=None, once=False):
             continue
         job, source = item
         try:
-            result = analyze(job["language"], job["path"], source, js_worker)
-            publish(store, job, "done", result=result)
+            result = cached_result(store, job, parser_version)
+            if result is None:
+                result = analyze(job["language"], job["path"], source, js_worker)
+            publish(store, job, "done", result=result, parser_version=parser_version)
         except (FileNotFoundError, ImportError, NotImplementedError) as exc:
             publish(store, job, "unsupported", str(exc))
         except (ValueError, SyntaxError, subprocess.SubprocessError, RecursionError) as exc:
