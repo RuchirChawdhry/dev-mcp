@@ -1,9 +1,10 @@
 """Static Svelte inspection. No Node process or project compiler imports."""
 
+import posixpath
 import re
 from pathlib import PurePosixPath
 
-from ..adapter_models import AdapterCapability, Component, ComponentInventory, ComponentProp
+from ..adapter_models import AdapterCapability, Component, ComponentInventory, ComponentProp, Usage, UsageInventory
 from ..models import Project
 from .common import MAX_ITEMS, sources
 
@@ -58,4 +59,45 @@ def list_components(project: Project, search: str = "", category_filter: str = "
         result.components.append(Component(name=PurePosixPath(path).stem, path=path,
             category=kind, props=props(source)))
     result.warnings.append("Heuristic Svelte props; complex destructuring and type expressions may be incomplete.")
+    return result
+
+
+IMPORTS = re.compile(r"\bimport\s+([\w$*{},\s]+?)\s+from\s+['\x22]([^'\x22\n]+)['\x22]")
+
+
+def component_usage(project: Project, component: str, limit: int = 50) -> UsageInventory:
+    if not 1 <= limit <= MAX_ITEMS:
+        raise ValueError("limit must be 1–200")
+    texts, warnings, truncated = sources(project, {"svelte", "typescript", "javascript"})
+    matches = [path for path in texts if path.endswith(".svelte") and
+               (path == component or PurePosixPath(path).stem == component)]
+    if len(matches) != 1:
+        raise ValueError("Component missing or ambiguous; use its project-relative path")
+    target = matches[0]
+    name = PurePosixPath(target).stem
+    result = UsageInventory(project_id=project.id, warnings=warnings, truncated=truncated)
+    for path, source in sorted(texts.items()):
+        if path == target:
+            continue
+        for match in IMPORTS.finditer(source):
+            binding, specifier = match.groups()
+            if specifier.startswith("$lib/"):
+                prefix = target.split("/src/", 1)[0] + "/src/lib/" if "/src/" in target else "src/lib/"
+                candidate = prefix + specifier.removeprefix("$lib/")
+            elif specifier.startswith("."):
+                candidate = posixpath.normpath(str(PurePosixPath(path).parent / specifier))
+            else:
+                continue
+            candidate = re.sub(r"/index\.(?:ts|js)$", "", candidate)
+            direct = candidate == target or candidate + ".svelte" == target
+            barrel = candidate == str(PurePosixPath(target).parent) and (
+                name in re.findall(r"[\w$]+", binding) or "*" in binding)
+            if not direct and not barrel:
+                continue
+            if len(result.usages) >= limit:
+                result.truncated = True
+                return result
+            result.usages.append(Usage(path=path, line=source.count("\n", 0, match.start()) + 1,
+                kind="import" if direct else "barrel-candidate", detail=specifier))
+    result.warnings.append("Static import candidates; no TypeScript module resolution or runtime usage guarantee.")
     return result
