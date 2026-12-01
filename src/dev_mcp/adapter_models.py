@@ -190,3 +190,27 @@ class Dependency(Model):
 class DependencyInventory(AdapterResult):
     dependencies: list[Dependency] = Field(default_factory=list)
     python_environment: bool = False
+
+
+class ServiceListener(Model):
+    address: str
+    pid: int | None = None
+    process: str | None = None
+    rss_bytes: int | None = None
+    uptime_seconds: float | None = None
+    workspace_owned: bool | None = None
+
+
+class ServiceHealth(Model):
+    name: str
+    host: str
+    port: int
+    source: str
+    listening: bool | None = None
+    reachable: bool | None = None
+    listeners: list[ServiceListener] = Field(default_factory=list)
+
+
+class ServiceInventory(AdapterResult):
+    services: list[ServiceHealth] = Field(default_factory=list)
+    ownership_available: bool = False

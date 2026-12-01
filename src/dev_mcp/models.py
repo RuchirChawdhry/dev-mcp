@@ -17,6 +17,11 @@ class GlobalConfig(Model):
     max_projects: int = Field(default=200, ge=1, le=2000)
 
 
+class ServiceConfig(Model):
+    host: Literal["127.0.0.1", "::1", "localhost"] = "127.0.0.1"
+    port: int = Field(ge=1, le=65535)
+
+
 class ProjectConfig(Model):
     schema_version: Literal[1] = 1
     name: str | None = None
@@ -31,6 +36,7 @@ class ProjectConfig(Model):
     openapi_path: str | None = None
     generated_types_path: str | None = None
     database_paths: list[str] = Field(default_factory=list)
+    services: dict[str, ServiceConfig] = Field(default_factory=dict)
 
 
 class GitIdentity(Model):
