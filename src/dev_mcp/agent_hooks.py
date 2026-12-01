@@ -10,11 +10,12 @@ MAX_INPUT = 64 * 1024
 
 
 def hook_configuration(client: AgentClient) -> HookConfiguration:
-    if client != "codex":
+    if client not in {"codex", "claude"}:
         raise ValueError("Unsupported client")
-    return HookConfiguration(client=client, path=".codex/hooks.json",
+    path = ".codex/hooks.json" if client == "codex" else ".claude/settings.json"
+    return HookConfiguration(client=client, path=path,
         settings={"hooks": {"SessionStart": [{"matcher": "compact", "hooks": [
-            {"type": "command", "command": "dev-mcp agent hook codex", "timeout": 20}
+            {"type": "command", "command": f"dev-mcp agent hook {client}", "timeout": 20}
         ]}]}},
         instructions=["Merge this snippet into existing project settings; do not overwrite other hooks.",
                       "Install dev-mcp on the client PATH and review/trust the hook in the client.",
