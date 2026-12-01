@@ -35,3 +35,5 @@ Execution requires an explicit global trusted_projects entry. Project test_runne
 Project index_exclude patterns can exclude additional source paths from the local code index. See [code intelligence](indexing.md) for defaults, limits, and privacy considerations.
 
 Optional framework adapter fields: openapi_path, generated_types_path, database_paths and services. See [technology adapters](adapters.md).
+
+Optional forge_provider and forge_remote select the forge for a project. See [forge intelligence](forge.md).
