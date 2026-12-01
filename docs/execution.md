@@ -51,3 +51,18 @@ The report reader recognizes conventional local paths or explicit test_reports e
 ## Benchmarks
 
 The execution baseline measures the full Dev MCP operation against a direct spawn of a synthetic lightweight runner, including SQLite history, validation and output capture. It is not an agent throughput benchmark. Compare results on the same runner using the benchmark JSON artifact.
+
+## Linux user-session commands through MCP
+
+Codex and other MCP hosts can restrict the environment passed to stdio servers. Dev MCP preserves inherited session variables and, on Linux, fills missing XDG_RUNTIME_DIR from /run/user/<uid> if the directory belongs to the effective user, has mode 0700 and is not a symlink. It fills a missing DBUS_SESSION_BUS_ADDRESS from an owned Unix socket named bus in that runtime directory. An explicitly supplied runtime directory can also be used if it passes the same checks. No session is created, no other process environment is read, and nonempty inherited values are never overwritten. Recovery applies to trusted task subprocesses only; doctor reports availability, not verified connectivity.
+
+For Codex, edit the existing section in ~/.codex/config.toml (use the actual installed executable path):
+
+```toml
+[mcp_servers.dev-mcp]
+command = "/home/user/.local/bin/dev-mcp"
+args = ["serve"]
+env_vars = ["PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "SSH_AUTH_SOCK"]
+```
+
+Launch Codex from the intended user session and restart it after changing the configuration. Forward custom/nonstandard bus addresses explicitly. Do not forward all environment variables indiscriminately. If there is no running user manager, neither forwarding nor recovery starts one. Use doctor via MCP to check the server's effective task environment; check systemctl --user from that user session for actual systemd connectivity.

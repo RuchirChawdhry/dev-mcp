@@ -86,6 +86,7 @@ from .models import (
 from .package_models import Ecosystem, PackageResult
 from .registry import Registry
 from .reports import test_results
+from .session_env import session_diagnostics
 from .taskfiles import inspect_task
 from .verification import discover_runners, focused_args
 
@@ -275,6 +276,7 @@ class DevelopmentService:
             checks.append(Diagnostic(name="registry", status="ok", detail=str(self.registry.path)))
         except (OSError, sqlite3.Error, ValueError) as exc:
             checks.append(Diagnostic(name="registry", status="error", detail=str(exc)))
+        checks.extend(session_diagnostics())
         return DoctorResult(ok=not any(check.status == "error" for check in checks), checks=checks)
 
     def index_refresh(self, project: str, force: bool = False) -> IndexRefresh:

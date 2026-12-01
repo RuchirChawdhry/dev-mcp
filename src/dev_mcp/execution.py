@@ -11,6 +11,7 @@ import uuid
 
 from .execution_store import ExecutionStore
 from .models import ExecutionResult, Project
+from .session_env import session_environment
 from .taskfiles import inspect_task, list_tasks
 
 MAX_OUTPUT = 32_768
@@ -71,7 +72,7 @@ def validate_task(project: Project, name: str) -> tuple[str, str]:
 
 def runner_environment() -> dict[str, str]:
     # Do not accidentally use Dev MCP's active Python environment for the project.
-    env = dict(os.environ)
+    env = session_environment(dict(os.environ))
     for name in ("VIRTUAL_ENV", "UV_PROJECT", "UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC", "PYTHONPATH"):
         env.pop(name, None)
     return env

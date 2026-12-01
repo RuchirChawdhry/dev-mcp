@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- Recover missing Linux session-bus environment for trusted Task subprocesses from a validated current-user runtime directory/socket.
+- Report inherited, recovered or unavailable session variables in doctor.
+- Test real SDK and FastMCP stdio calls through Task and an isolated D-Bus daemon.
+- Document selective Codex forwarding for custom session environments.
+
 ## 0.8.1
 
 - Replace deprecated MCP CallToolResult.isError access with is_error in the stdio integration test.
