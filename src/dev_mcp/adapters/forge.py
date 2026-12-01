@@ -10,7 +10,16 @@ from urllib.parse import urlsplit
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..forge_models import ActionRun, ActionRuns, ForgeTarget, Issue, Issues, IssueState, RunLimit, RunScope
+from ..forge_models import (
+    ActionRun,
+    ActionRuns,
+    ForgeTarget,
+    Issue,
+    Issues,
+    IssueState,
+    RunLimit,
+    RunScope,
+)
 from ..models import Project
 
 SLUG = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -36,8 +45,15 @@ def target(project: Project) -> ForgeTarget:
         raise ValueError("Invalid forge remote name")
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     try:
-        proc = subprocess.run([git, "config", "--get", f"remote.{remote}.url"],
-            cwd=project.git.root, env=env, capture_output=True, text=True, timeout=5, check=False)
+        proc = subprocess.run(
+            [git, "config", "--get", f"remote.{remote}.url"],
+            cwd=project.git.root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired):
         raise ValueError("Unable to inspect Git remote") from None
     if proc.returncode:
@@ -78,8 +94,11 @@ class ForgeAdapter:
             forge = target(project)
         except ValueError:
             return None
-        return AdapterCapability(name=forge.provider, operations=["recent_runs", "failing_runs", "list_issues"],
-                                 evidence=[f"{forge.host}/{forge.repository}"])
+        return AdapterCapability(
+            name=forge.provider,
+            operations=["recent_runs", "failing_runs", "list_issues"],
+            evidence=[f"{forge.host}/{forge.repository}"],
+        )
 
 
 def cli_json(project: Project, forge: ForgeTarget, endpoint: str):
@@ -94,13 +113,23 @@ def cli_json(project: Project, forge: ForgeTarget, endpoint: str):
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env.update(GH_PROMPT_DISABLED="1", GH_PAGER="cat", GIT_TERMINAL_PROMPT="0", NO_COLOR="1")
     try:
-        proc = subprocess.run(args, cwd=project.git.root, env=env, stdin=subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=12, check=False)
+        proc = subprocess.run(
+            args,
+            cwd=project.git.root,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=12,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired):
         raise ValueError(f"{name} request failed or timed out") from None
     if proc.returncode:
         # Never echo CLI stderr or credentials/remote URLs.
-        raise ValueError(f"{name} request failed (exit {proc.returncode}); check login, permissions and server API support")
+        raise ValueError(
+            f"{name} request failed (exit {proc.returncode}); check login, permissions and server API support"
+        )
     try:
         return json.loads(proc.stdout)
     except ValueError:
@@ -118,17 +147,36 @@ def run_rows(payload, repo: str | None) -> list[ActionRun]:
             raise ValueError("Workflow run has no repository identity")
         status = str(row.get("status") or "unknown")
         conclusion = row.get("conclusion") or None
-        if not conclusion and status in {"success", "failure", "cancelled", "skipped", "neutral", "timed_out"}:
+        if not conclusion and status in {
+            "success",
+            "failure",
+            "cancelled",
+            "skipped",
+            "neutral",
+            "timed_out",
+        }:
             conclusion = status
             status = "completed"
-        result.append(ActionRun(repository=slug, id=row["id"],
-            workflow=str(row.get("name") or row.get("display_title") or row.get("path") or "")[:200],
-            branch=row.get("head_branch"), status=status, conclusion=conclusion,
-            created_at=row.get("created_at"), url=row.get("html_url")))
+        result.append(
+            ActionRun(
+                repository=slug,
+                id=row["id"],
+                workflow=str(row.get("name") or row.get("display_title") or row.get("path") or "")[
+                    :200
+                ],
+                branch=row.get("head_branch"),
+                status=status,
+                conclusion=conclusion,
+                created_at=row.get("created_at"),
+                url=row.get("html_url"),
+            )
+        )
     return result
 
 
-def repo_runs(project: Project, forge: ForgeTarget, repo: str, limit: int, failed: bool) -> list[ActionRun]:
+def repo_runs(
+    project: Project, forge: ForgeTarget, repo: str, limit: int, failed: bool
+) -> list[ActionRun]:
     if not valid_slug(repo):
         raise ValueError("Invalid repository identity")
     page = "per_page" if forge.provider == "github" else "limit"
@@ -136,8 +184,9 @@ def repo_runs(project: Project, forge: ForgeTarget, repo: str, limit: int, faile
     return run_rows(cli_json(project, forge, endpoint), repo)
 
 
-def action_runs(project: Project, scope: RunScope = "repo", limit: RunLimit = 5,
-                failed: bool = False) -> ActionRuns:
+def action_runs(
+    project: Project, scope: RunScope = "repo", limit: RunLimit = 5, failed: bool = False
+) -> ActionRuns:
     if scope not in {"repo", "account"} or limit not in {1, 5}:
         raise ValueError("scope must be repo/account and limit must be 1 or 5")
     forge = target(project)
@@ -151,19 +200,30 @@ def action_runs(project: Project, scope: RunScope = "repo", limit: RunLimit = 5,
     else:
         # GitHub has no single account-wide Actions listing. Query owned repos,
         # including private repositories visible to the current gh login.
-        payload = cli_json(project, forge, "user/repos?affiliation=owner&sort=pushed&direction=desc&per_page=100")
+        payload = cli_json(
+            project, forge, "user/repos?affiliation=owner&sort=pushed&direction=desc&per_page=100"
+        )
         if not isinstance(payload, list):
             raise ValueError("Unexpected account repository response")
-        repos = list(dict.fromkeys(row["full_name"] for row in payload[:MAX_ACCOUNT_REPOS]
-                                   if isinstance(row.get("full_name"), str) and valid_slug(row["full_name"])))
+        repos = list(
+            dict.fromkeys(
+                row["full_name"]
+                for row in payload[:MAX_ACCOUNT_REPOS]
+                if isinstance(row.get("full_name"), str) and valid_slug(row["full_name"])
+            )
+        )
         if len(payload) >= MAX_ACCOUNT_REPOS:
             result.truncated = True
-            result.warnings.append("Account scan capped at 100 recently pushed owned repositories; results may be incomplete.")
+            result.warnings.append(
+                "Account scan capped at 100 recently pushed owned repositories; results may be incomplete."
+            )
         runs = []
         result.repositories_checked = 0
         failed_count = 0
         with ThreadPoolExecutor(max_workers=10) as pool:
-            futures = [pool.submit(repo_runs, project, forge, repo, limit, failed) for repo in repos]
+            futures = [
+                pool.submit(repo_runs, project, forge, repo, limit, failed) for repo in repos
+            ]
             for future in as_completed(futures):
                 try:
                     runs.extend(future.result())
@@ -172,7 +232,9 @@ def action_runs(project: Project, scope: RunScope = "repo", limit: RunLimit = 5,
                     failed_count += 1
         if failed_count:
             result.truncated = True
-            result.warnings.append(f"{failed_count} repository run requests failed; results are partial.")
+            result.warnings.append(
+                f"{failed_count} repository run requests failed; results are partial."
+            )
     if failed:
         runs = [row for row in runs if row.conclusion == "failure"]
     result.runs = sorted(runs, key=lambda row: (row.created_at or "", row.id), reverse=True)[:limit]
@@ -187,8 +249,11 @@ def list_issues(project: Project, state: IssueState = "open", limit: int = 10) -
     if forge.provider == "github":
         # REST issues include PRs; fetch bounded pages and explicitly exclude them.
         for page in range(1, 4):
-            rows = cli_json(project, forge,
-                f"repos/{forge.repository}/issues?state={state}&sort=updated&direction=desc&per_page=100&page={page}")
+            rows = cli_json(
+                project,
+                forge,
+                f"repos/{forge.repository}/issues?state={state}&sort=updated&direction=desc&per_page=100&page={page}",
+            )
             if not isinstance(rows, list):
                 raise ValueError("Unexpected issue response")
             for row in rows:
@@ -201,8 +266,11 @@ def list_issues(project: Project, state: IssueState = "open", limit: int = 10) -
         result.truncated = True
         result.warnings.append("Issue scan capped at three pages.")
     else:
-        rows = cli_json(project, forge,
-            f"repos/{forge.repository}/issues?state={state}&type=issues&limit={limit}")
+        rows = cli_json(
+            project,
+            forge,
+            f"repos/{forge.repository}/issues?state={state}&type=issues&limit={limit}",
+        )
         if not isinstance(rows, list):
             raise ValueError("Unexpected issue response")
         result.issues = [issue_row(row) for row in rows if not row.get("pull_request")][:limit]
@@ -210,7 +278,15 @@ def list_issues(project: Project, state: IssueState = "open", limit: int = 10) -
 
 
 def issue_row(row) -> Issue:
-    labels = [item.get("name", "") if isinstance(item, dict) else str(item) for item in row.get("labels", [])]
-    return Issue(number=row["number"], title=str(row.get("title", ""))[:300],
-                 state=str(row.get("state", "")), labels=labels[:15],
-                 updated_at=row.get("updated_at"), url=row.get("html_url"))
+    labels = [
+        item.get("name", "") if isinstance(item, dict) else str(item)
+        for item in row.get("labels", [])
+    ]
+    return Issue(
+        number=row["number"],
+        title=str(row.get("title", ""))[:300],
+        state=str(row.get("state", "")),
+        labels=labels[:15],
+        updated_at=row.get("updated_at"),
+        url=row.get("html_url"),
+    )

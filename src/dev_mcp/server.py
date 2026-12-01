@@ -231,17 +231,23 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.service_status, project, probe)
 
     @server.tool
-    async def recent_runs(project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5) -> ActionRuns:
+    async def recent_runs(
+        project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
+    ) -> ActionRuns:
         """Show latest one or five Actions runs for a repository or the authenticated account."""
         return await asyncio.to_thread(service.recent_runs, project, scope, limit)
 
     @server.tool
-    async def failing_runs(project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5) -> ActionRuns:
+    async def failing_runs(
+        project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
+    ) -> ActionRuns:
         """Show latest one or five failed Actions runs for a repository or account."""
         return await asyncio.to_thread(service.failing_runs, project, scope, limit)
 
     @server.tool
-    async def list_issues(project: str | None = None, state: IssueState = "open", limit: int = 10) -> Issues:
+    async def list_issues(
+        project: str | None = None, state: IssueState = "open", limit: int = 10
+    ) -> Issues:
         """Show concise issues for the selected repository, excluding pull requests."""
         return await asyncio.to_thread(service.list_issues, project, state, limit)
 

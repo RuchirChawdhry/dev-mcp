@@ -406,15 +406,21 @@ class DevelopmentService:
         """Inspect configured loopback listeners and optional TCP reachability."""
         return environment.service_status(self.resolve(project), probe)
 
-    def recent_runs(self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5) -> ActionRuns:
+    def recent_runs(
+        self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
+    ) -> ActionRuns:
         """Show the latest one or five Actions runs in the selected repository or authenticated account."""
         return forge.action_runs(self.resolve(project), scope, limit)
 
-    def failing_runs(self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5) -> ActionRuns:
+    def failing_runs(
+        self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
+    ) -> ActionRuns:
         """Show the latest one or five failed Actions runs, without logs or reruns."""
         return forge.action_runs(self.resolve(project), scope, limit, failed=True)
 
-    def list_issues(self, project: str | None = None, state: IssueState = "open", limit: int = 10) -> Issues:
+    def list_issues(
+        self, project: str | None = None, state: IssueState = "open", limit: int = 10
+    ) -> Issues:
         """Show concise issues for the selected repository, excluding pull requests."""
         return forge.list_issues(self.resolve(project), state, limit)
 

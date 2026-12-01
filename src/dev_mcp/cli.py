@@ -402,19 +402,25 @@ def service_status(project: str, *, probe: bool = False, json: bool = False):
 
 
 @forge_app.command(name="runs")
-def recent_runs(project: str | None = None, *, scope: RunScope = "repo", limit: RunLimit = 5, json: bool = False):
+def recent_runs(
+    project: str | None = None, *, scope: RunScope = "repo", limit: RunLimit = 5, json: bool = False
+):
     """Show recent Actions runs."""
     invoke(DevelopmentService.recent_runs, json, project, scope, limit)
 
 
 @forge_app.command(name="failures")
-def failing_runs(project: str | None = None, *, scope: RunScope = "repo", limit: RunLimit = 5, json: bool = False):
+def failing_runs(
+    project: str | None = None, *, scope: RunScope = "repo", limit: RunLimit = 5, json: bool = False
+):
     """Show recent failed Actions runs."""
     invoke(DevelopmentService.failing_runs, json, project, scope, limit)
 
 
 @forge_app.command(name="issues")
-def list_issues(project: str | None = None, *, state: IssueState = "open", limit: int = 10, json: bool = False):
+def list_issues(
+    project: str | None = None, *, state: IssueState = "open", limit: int = 10, json: bool = False
+):
     """Show repository issues."""
     invoke(DevelopmentService.list_issues, json, project, state, limit)
 
