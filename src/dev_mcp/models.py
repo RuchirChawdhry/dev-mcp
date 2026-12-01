@@ -11,6 +11,7 @@ class Model(BaseModel):
 class GlobalConfig(Model):
     schema_version: Literal[1] = 1
     workspaces: list[Path] = Field(default_factory=list)
+    trusted_projects: list[Path] = Field(default_factory=list)
     registry_path: Path | None = None
     max_depth: int = Field(default=4, ge=0, le=12)
     max_projects: int = Field(default=200, ge=1, le=2000)
@@ -141,3 +142,19 @@ class TaskDetail(Model):
     dependencies: list[str] = Field(default_factory=list)
     accepts_cli_args: bool = False
     warnings: list[str] = Field(default_factory=list)
+
+
+class ExecutionResult(Model):
+    id: str
+    project_id: str
+    task: str
+    state: Literal["running", "succeeded", "failed", "cancelled", "timed_out", "abandoned"]
+    started_at: float
+    finished_at: float | None = None
+    timeout_seconds: int
+    exit_code: int | None = None
+    stdout: str = ""
+    stderr: str = ""
+    output_truncated: bool = False
+    cancel_requested: bool = False
+    detail: str | None = None

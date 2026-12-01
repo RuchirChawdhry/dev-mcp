@@ -1,0 +1,105 @@
+"""Controlled execution of explicit, statically discovered Go Task commands."""
+
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+from .models import ExecutionResult, Project
+from .taskfiles import inspect_task, list_tasks
+
+MAX_OUTPUT = 32_768
+MAX_LOG_BYTES = 16 * 1024 * 1024
+
+
+def read_tail(stream) -> tuple[str, bool]:
+    size = stream.seek(0, os.SEEK_END)
+    stream.seek(max(0, size - MAX_OUTPUT))
+    return stream.read().decode("utf-8", errors="replace"), size > MAX_OUTPUT
+
+
+def terminate(process: subprocess.Popen) -> None:
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            capture_output=True, check=False, timeout=10,
+        )
+        if process.poll() is None:
+            process.kill()
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
+        # Descendants can outlive the group leader.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    process.wait(timeout=10)
+
+
+def validate_task(project: Project, name: str) -> tuple[str, str]:
+    inventory = list_tasks(project)
+    detail = inspect_task(project, name)
+    task = detail.task
+    if task.internal or task.name.startswith("-") or any(ch.isspace() for ch in task.name):
+        raise ValueError("Only public, literal Task names may be executed")
+    if not inventory.source:
+        raise ValueError("No Taskfile found")
+    source = (project.root / inventory.source).resolve()
+    if not source.is_relative_to(project.root):
+        raise ValueError("Taskfile escapes the project root")
+    return task.name, str(source)
+
+
+def runner_environment() -> dict[str, str]:
+    # Do not accidentally use Dev MCP's active Python environment for the project.
+    env = dict(os.environ)
+    for name in ("VIRTUAL_ENV", "UV_PROJECT", "UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC", "PYTHONPATH"):
+        env.pop(name, None)
+    return env
+
+
+def execute(project: Project, name: str, timeout: int = 300) -> ExecutionResult:
+    if not 1 <= timeout <= 1800:
+        raise ValueError("timeout must be 1–1800 seconds")
+    task, taskfile = validate_task(project, name)
+    runner = shutil.which("task")
+    if runner is None:
+        raise ValueError("Go Task is not installed")
+    result = ExecutionResult(id=uuid.uuid4().hex, project_id=project.id, task=task,
+        state="running", started_at=time.time(), timeout_seconds=timeout)
+    command = [runner, "--taskfile", taskfile, task]
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            process = subprocess.Popen(command, cwd=project.root, env=runner_environment(),
+                stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                start_new_session=os.name != "nt",
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+            try:
+                result.exit_code = process.wait(timeout=timeout)
+                result.state = "succeeded" if result.exit_code == 0 else "failed"
+            except subprocess.TimeoutExpired:
+                terminate(process)
+                result.state = "timed_out"
+                result.exit_code = process.returncode
+            except BaseException:
+                terminate(process)
+                raise
+        except OSError as exc:
+            result.state = "failed"
+            result.detail = str(exc)
+        result.stdout, a = read_tail(out)
+        result.stderr, b = read_tail(err)
+        result.output_truncated = a or b
+    result.finished_at = time.time()
+    return result
