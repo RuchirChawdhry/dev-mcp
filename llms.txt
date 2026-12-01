@@ -6,3 +6,4 @@
 - [CLI and MCP operations](docs/commands.md): project discovery, inspection and context recovery
 - [Configuration](docs/configuration.md): YAML and workspace setup
 - [Architecture](docs/architecture.md): isolation, registry and trust boundaries
+- [Performance baselines](docs/performance.md): measured synthetic discovery and context timings
