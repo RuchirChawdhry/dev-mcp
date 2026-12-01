@@ -31,3 +31,5 @@ documentation:
 Task discovery follows bounded local includes, namespaces, aliases and flattened includes without evaluating templates or executing tasks. Optional missing includes are ignored; cycles, ambiguous conflicts, remote includes and paths outside the workspace are reported. Capability mappings prefer exact task names, recognized synonyms and aliases, then unique namespaced matches; explicit configuration overrides these. The evidence field identifies the selected task, source and reason. Ambiguous matches are not selected. Dynamic declarations are not expanded. Do not store credentials in configuration. Paths and project metadata may appear in tool output.
 
 Execution requires an explicit global trusted_projects entry. Project test_runner and test_reports fields are optional. See [execution](execution.md).
+
+Project index_exclude patterns can exclude additional source paths from the local code index. See [code intelligence](indexing.md) for defaults, limits, and privacy considerations.
