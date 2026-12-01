@@ -5,7 +5,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .agent_models import AgentTools, ContextSection, DocumentReference, Documentation, InstructionFile, Instructions, ToolHint
+from .agent_models import AgentContext, Profile, AgentTools, ContextSection, DocumentReference, Documentation, InstructionFile, Instructions, ToolHint
 from .models import Project
 from .inspection import capabilities
 from .adapters.forge import target as forge_target
@@ -169,4 +169,21 @@ def capability_sections(project: Project, instructions: Instructions) -> list[Co
     elif forge:
         sections.insert(0, ContextSection(name="forge", text="GitHub: " + forge.host +
             "; use gh. https://cli.github.com/manual/"))
+    return sections
+
+
+def profile_sections(project: Project, summary: str, instructions: Instructions, profile: Profile) -> list[ContextSection]:
+    sections = onboarding_sections(project, summary, instructions)
+    extra = capability_sections(project, instructions)
+    # Compact mode prioritizes navigation pointers rather than duplicating instruction text.
+    if profile == "compact":
+        for section in extra:
+            if section.name == "tools":
+                section.text = "Tools: " + ", ".join(row.name for row in available_tools(project).tools if row.available is not False)
+        sections.extend(extra)
+    else:
+        sections.extend(extra)
+        for item in instructions.files:
+            sections.append(ContextSection(name="instruction:" + item.path,
+                text=f"Repository instruction excerpt ({item.path}; scope {item.scope}):\n{item.text}"))
     return sections
