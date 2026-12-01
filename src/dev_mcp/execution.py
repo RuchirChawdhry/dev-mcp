@@ -69,7 +69,7 @@ def runner_environment() -> dict[str, str]:
     return env
 
 
-def execute(project: Project, name: str, timeout: int = 300) -> ExecutionResult:
+def execute(project: Project, name: str, timeout: int = 300, args: list[str] | None = None) -> ExecutionResult:
     if not 1 <= timeout <= 1800:
         raise ValueError("timeout must be 1–1800 seconds")
     task, taskfile = validate_task(project, name)
@@ -78,7 +78,12 @@ def execute(project: Project, name: str, timeout: int = 300) -> ExecutionResult:
         raise ValueError("Go Task is not installed")
     result = ExecutionResult(id=uuid.uuid4().hex, project_id=project.id, task=task,
         state="running", started_at=time.time(), timeout_seconds=timeout)
+    args = args or []
+    if len(args) > 50 or any(len(arg) > 2000 or '\x00' in arg or '\n' in arg for arg in args):
+        raise ValueError("Task arguments exceed limits")
     command = [runner, "--taskfile", taskfile, task]
+    if args:
+        command.extend(["--", *args])
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
             process = subprocess.Popen(command, cwd=project.root, env=runner_environment(),

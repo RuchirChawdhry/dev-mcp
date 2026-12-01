@@ -126,13 +126,13 @@ class DevelopmentService:
         """Inspect a literal task declaration and its source without execution."""
         return inspect_task(self.resolve(project), task)
 
-    def run_task(self, project: str, task: str, timeout: int = 300) -> ExecutionResult:
+    def run_task(self, project: str, task: str, timeout: int = 300, args: list[str] | None = None) -> ExecutionResult:
         """Run a public Task in an explicitly trusted project."""
         resolved = self.resolve(project)
         trusted = load_global(self.configuration).trusted_projects
         if resolved.root not in [resolve_config_path(path, self.configuration) for path in trusted]:
             raise ValueError("Project is not trusted for execution; configure trusted_projects globally")
-        return execute(resolved, task, timeout)
+        return execute(resolved, task, timeout, args)
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""
