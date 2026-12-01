@@ -37,6 +37,8 @@ class ProjectConfig(Model):
     generated_types_path: str | None = None
     database_paths: list[str] = Field(default_factory=list)
     services: dict[str, ServiceConfig] = Field(default_factory=dict)
+    forge_provider: Literal["github", "gitea"] | None = None
+    forge_remote: str = "origin"
 
 
 class GitIdentity(Model):
