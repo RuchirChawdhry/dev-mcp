@@ -226,3 +226,8 @@ __marimo__/
 report.json
 benchmarks.json
 coverage.json
+
+# Independent worker dependencies and native build outputs
+node_modules/
+/indexer/indexer
+/indexer/indexer.exe

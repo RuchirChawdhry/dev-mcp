@@ -42,10 +42,10 @@ jobs:
           uv run --locked ruff check .
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add uv.lock indexer src tests
+          git add uv.lock indexer/go.mod indexer/go.sum indexer/*.go src tests .gitignore
           git diff --cached --quiet || git commit -m "build(indexer): lock Go, Python and JS worker dependencies"
           git push origin HEAD:refs/heads/feat/v1.0-index-service
       - name: Run focused regression suite
         env:
           DEV_MCP_TEST_INDEXER: ${{ runner.temp }}/dev-mcp-indexer
-        run: uv run --locked pytest tests/test_index.py tests/test_mcp.py -q -rs
+        run: uv run --locked pytest tests/test_background.py tests/test_index.py tests/test_mcp.py -q -rs
