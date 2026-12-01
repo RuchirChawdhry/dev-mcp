@@ -111,3 +111,17 @@ class CompatibilityCheck(Model):
 class TemplateDoctor(AdapterResult):
     checks: list[CompatibilityCheck] = Field(default_factory=list)
     ready_for_review: bool = False
+
+
+class CopierPlan(AdapterResult):
+    operation: Literal["copy", "update"]
+    template: str | None = None
+    destination: str
+    target_ref: str | None = None
+    argv: list[str] = Field(default_factory=list)
+    cwd: str
+    questions: list[str] = Field(default_factory=list)
+    required_questions: list[str] = Field(default_factory=list)
+    checks: list[CompatibilityCheck] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list)
+    ready_for_review: bool = False

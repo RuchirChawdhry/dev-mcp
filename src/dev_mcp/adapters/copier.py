@@ -18,7 +18,7 @@ from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, CompatibilityCheck, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateDocs, TemplateDocument, TemplateDoctor, TemplateVersion, VersionInventory
+from ..copier_models import AnswerInventory, CompatibilityCheck, CopierPlan, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateDocs, TemplateDocument, TemplateDoctor, TemplateVersion, VersionInventory
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -650,4 +650,40 @@ def template_doctor(project: Project, template: str | None = None, ref: str | No
             add("missing_answers", "warning", ", ".join(missing[:30]))
     result.ready_for_review = not any(row.status == "error" for row in result.checks)
     result.warnings.append("Static compatibility diagnostics, not a guarantee of successful generation or update.")
+    return result
+
+
+def plan_generation(project: Project, destination: str, template: str | None = None,
+                    ref: str | None = None) -> CopierPlan:
+    root = template_root(project, template)
+    if root is None:
+        raise ValueError("Select a local template")
+    dest = (project.root / Path(destination).expanduser()).resolve()
+    result = CopierPlan(project_id=project.id, operation="copy", template=str(root),
+        destination=str(dest), cwd=str(project.root))
+    result.target_ref = ref or template_status(project, template).latest_local_stable
+    if result.target_ref is None and revision(root, "HEAD"):
+        result.target_ref = "HEAD"
+        result.warnings.append("No stable local tag; HEAD selects an unreleased revision.")
+    doctor = template_doctor(project, template, result.target_ref)
+    result.checks = doctor.checks
+    info = questions(project, template, result.target_ref)
+    result.questions = [row.name for row in info.questions]
+    result.required_questions = [row.name for row in info.questions if not row.has_default and not row.conditional]
+    result.warnings.extend(info.warnings)
+    if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
+        result.checks.append(CompatibilityCheck(name="destination", status="error",
+            detail="Destination exists and is not empty"))
+    if dest == root or dest.is_relative_to(root):
+        result.checks.append(CompatibilityCheck(name="destination", status="error",
+            detail="Choose a destination outside the template checkout"))
+    result.ready_for_review = doctor.ready_for_review and not any(row.status == "error" for row in result.checks)
+    if result.ready_for_review:
+        result.argv = ["copier", "copy"]
+        if result.target_ref:
+            result.argv.extend(["--vcs-ref", result.target_ref])
+        result.argv.extend([str(root), str(dest)])
+    result.steps = ["Review template source and executable settings.", "Supply explicit project answers interactively; never embed secrets in commands.",
+                    "Run the proposed command yourself after review.", "Review generated files and answers; run the project's setup and verification commands."]
+    result.warnings.append("Plan only. No Copier command, template task, migration, render or file write was performed.")
     return result
