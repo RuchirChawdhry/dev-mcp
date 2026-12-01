@@ -1,0 +1,40 @@
+name: Validate curated MCP interface
+on:
+  push:
+    branches: [feat/v0.9-agent-first-cli]
+    paths: [.github/workflows/prepare-curated.yml]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.repository == 'RuchirChawdhry/dev-mcp' && github.ref == 'refs/heads/feat/v0.9-agent-first-cli'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/v0.9-agent-first-cli
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          python-version: '3.12'
+          enable-cache: false
+      - uses: go-task/setup-task@70f2430ad412f838533de8c0515c749ffb2b8bd3
+        with:
+          version: '3.x'
+      - name: Lock and format
+        run: |
+          uv lock --check
+          uv sync --locked
+          uv run --locked ruff check --fix .
+          uv run --locked ruff format .
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src tests
+          git diff --cached --quiet || git commit -m "style(mcp): format curated interface and regression tests"
+          git push origin HEAD:refs/heads/feat/v0.9-agent-first-cli
+      - name: Focused regression tests
+        run: uv run --locked pytest tests/test_mcp.py tests/test_agent.py tests/test_execution.py tests/test_adapters.py tests/test_copier.py tests/test_session_env.py tests/test_client_config.py -W error::DeprecationWarning -q -rs
