@@ -1,5 +1,6 @@
 """Package discovery dispatch. Managers are optional, not installed automatically."""
 
+from ..models import Project
 from ..package_models import Ecosystem, Operation, PackageResult
 from .package_common import executable_path, unsupported, validate
 from .package_python import python_package
@@ -83,3 +84,30 @@ def package_documentation(ecosystem: Ecosystem, package: str) -> PackageResult:
         result.status = "partial"
         result.warnings.append("No documentation or project URLs declared in available metadata")
     return result
+
+
+def infer_ecosystem(project: Project) -> Ecosystem:
+    stacks = set(project.stacks)
+    candidates = []
+    if stacks & {"python", "fastapi"}:
+        candidates.append("python")
+    if stacks & {"javascript", "typescript", "svelte", "vscode-extension", "browser-extension"}:
+        candidates.append("npm")
+    if "go" in stacks or (project.root / "go.mod").is_file():
+        candidates.append("go")
+    if "dotnet" in stacks or any(project.root.glob("*.csproj")) or any(project.root.glob("*.sln")) or any(project.root.glob("*.slnx")):
+        candidates.append("dotnet")
+    if "lua" in stacks or any(project.root.glob("*.rockspec")):
+        candidates.append("luarocks")
+    if (project.root / "vcpkg.json").is_file() or (project.root / "vcpkg-configuration.json").is_file():
+        candidates.append("vcpkg")
+    if (project.root / "conanfile.py").is_file() or (project.root / "conanfile.txt").is_file():
+        candidates.append("conan")
+    if stacks & {"cmake", "c", "cpp", "c++"} and not {"vcpkg", "conan"}.intersection(candidates):
+        candidates.extend(["vcpkg", "conan", "pkg-config"])
+    if (project.root / "Brewfile").is_file():
+        candidates.append("brew")
+    if len(candidates) != 1:
+        names = ", ".join(candidates) or "none"
+        raise ValueError(f"Specify ecosystem explicitly; project candidates: {names}")
+    return candidates[0]
