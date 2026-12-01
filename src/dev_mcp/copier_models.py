@@ -45,3 +45,20 @@ class Feature(Model):
 
 class FeatureInventory(AdapterResult):
     features: list[Feature] = Field(default_factory=list)
+
+
+class TemplateVersion(Model):
+    tag: str
+    version: str
+    prerelease: bool
+    commit: str | None = None
+
+
+class VersionInventory(AdapterResult):
+    provenance: Provenance
+    recorded_commit: str | None = None
+    recorded_version: str | None = None
+    checkout_commit: str | None = None
+    tags: list[TemplateVersion] = Field(default_factory=list)
+    latest_local_stable: str | None = None
+    update: Literal["available", "current", "ahead", "unknown"] = "unknown"

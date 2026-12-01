@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit, urlunsplit
 
+from packaging.version import InvalidVersion, Version
 from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, Feature, FeatureInventory, Provenance, Question
+from ..copier_models import AnswerInventory, Feature, FeatureInventory, Provenance, Question, TemplateVersion, VersionInventory
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -269,4 +270,58 @@ def features(project: Project, template: str | None = None, ref: str | None = No
         else:
             row = Feature(name=question.name, source="unknown")
         result.features.append(row)
+    return result
+
+
+def parsed_version(value: str | None) -> Version | None:
+    if not value:
+        return None
+    try:
+        return Version(value)
+    except InvalidVersion:
+        return None
+
+
+def version_metadata(project: Project, template: str | None = None) -> VersionInventory:
+    origin = provenance(project, template)
+    result = VersionInventory(project_id=project.id, provenance=origin)
+    if not origin.local_template:
+        result.warnings.append("No local template; remote versions are unknown.")
+        return result
+    root = Path(origin.local_template)
+    top = git(root, "rev-parse", "--show-toplevel", required=False)
+    if not top or Path(os.fsdecode(top).strip()).resolve() != root:
+        result.warnings.append("Template is not the root of a local Git checkout.")
+        return result
+    result.checkout_commit = revision(root, "HEAD")
+    if origin.recorded_ref:
+        result.recorded_commit = revision(root, origin.recorded_ref)
+        if result.recorded_commit:
+            version = parsed_version(origin.recorded_ref)
+            if version is not None:
+                result.recorded_version = str(version)
+        else:
+            result.warnings.append("Recorded revision is unavailable locally.")
+    raw = git(root, "for-each-ref", "--format=%(refname:strip=2)%09%(objectname)%09%(*objectname)", "refs/tags")
+    tags = []
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        fields = line.split("\t")
+        if len(fields) != 3:
+            continue
+        tag, object_id, peeled = fields
+        version = parsed_version(tag)
+        if version is not None:
+            tags.append((version, tag, peeled or object_id))
+    tags.sort(reverse=True)
+    result.tags = [TemplateVersion(tag=tag, version=str(version),
+        prerelease=version.is_prerelease or version.is_devrelease, commit=commit)
+        for version, tag, commit in tags[:100]]
+    result.truncated = len(tags) > 100
+    if result.recorded_commit and result.recorded_version is None:
+        equivalent = [version for version, _, commit in tags if commit == result.recorded_commit]
+        if equivalent:
+            result.recorded_version = str(equivalent[0])
+    stable = [(version, tag) for version, tag, _ in tags if not version.is_prerelease and not version.is_devrelease]
+    if stable:
+        result.latest_local_stable = stable[0][1]
     return result
