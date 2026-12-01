@@ -145,13 +145,19 @@ def test_js_ast_engine():
     path = os.environ.get("DEV_MCP_TEST_JS_WORKER")
     if not path:
         pytest.skip("Install the JS worker and set DEV_MCP_TEST_JS_WORKER")
-    result = analyze("typescript", "example.ts",
-                     "import { x } from './dep'; export function run(n: number) { return x(n); }", path)
+    result = analyze(
+        "typescript",
+        "example.ts",
+        "import { x } from './dep'; export function run(n: number) { return x(n); }",
+        path,
+    )
     assert result["engine"] == "oxc+tsquery+ast-grep"
     assert any(row["name"] == "run" for row in result["symbols"])
     assert any(row["name"] == "./dep" for row in result["imports"])
     assert any(row["name"] == "x" for row in result["calls"])
-    svelte = analyze("svelte", "Panel.svelte", "<script lang='ts'>let x = 1;</script><p>{x}</p>", path)
+    svelte = analyze(
+        "svelte", "Panel.svelte", "<script lang='ts'>let x = 1;</script><p>{x}</p>", path
+    )
     assert any(row["kind"] == "component" for row in svelte["symbols"])
 
 
@@ -180,7 +186,9 @@ def test_knip_worker(service, git_project, binary):
     (git_project / ".dev-mcp.yml").write_text("index_knip: true\n", encoding="utf-8")
     assert catalog_once(service, binary, [git_project.parent])
     assert knip_worker.report(service, str(git_project)).state == "missing"
-    service.configuration.write_text("trusted_projects:\n  - " + json.dumps(str(git_project)) + "\n")
+    service.configuration.write_text(
+        "trusted_projects:\n  - " + json.dumps(str(git_project)) + "\n"
+    )
     assert catalog_once(service, binary, [git_project.parent])
     assert knip_worker.report(service, str(git_project)).state == "queued"
     knip_worker.drain(service, path, once=True)
