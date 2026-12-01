@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-Install the released version from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.8.2"`. The package is not yet published to PyPI.
+Install the released version from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.9.0"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -60,7 +60,7 @@ uv build
 
 The benchmark suite measures synthetic discovery, context lookup, execution, indexing and retrieval, not agentic throughput yet. See [measured baselines](docs/performance.md).
 
-## Scope of v0.8
+## Scope of v0.9
 
 Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. Python, FastAPI, Svelte, SQLite and environment adapters add static framework inspection. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
 
@@ -81,3 +81,7 @@ Use `dev-mcp agent context . --json` for compact onboarding, `agent instructions
 Use `dev-mcp packages search`, `dev-mcp packages dependencies` and `dev-mcp packages documentation` to discover existing libraries before implementing new functionality. See [package discovery](docs/packages.md) for ecosystem coverage and limitations.
 
 For Linux user-session commands through Codex, see [MCP environment forwarding](docs/execution.md#linux-user-session-commands-through-mcp). Missing standard user-bus variables can be recovered automatically for task subprocesses.
+
+## Agent-first CLI installation
+
+Install the CLI once and run `dev-mcp install codex --json` or `dev-mcp install claude --json`. See [client installation](docs/client-installation.md) and the [71-tool audit](docs/mcp-audit.md). Client administration does not require a running MCP server and does not add MCP tools.

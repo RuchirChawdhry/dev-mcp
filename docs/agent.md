@@ -75,3 +75,5 @@ uv run --locked pytest tests/test_agent.py tests/test_agent_benchmarks.py
 ```
 
 Benchmarks measure compact context assembly and checkpoint restoration. CI publishes benchmark JSON. These are local component measurements, not completed agent tasks per hour.
+
+Use the CLI-only [client installation commands](client-installation.md) for user-level MCP registration. Hook generation remains separate and review-only.

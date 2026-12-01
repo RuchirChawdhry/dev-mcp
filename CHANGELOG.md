@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+- Document the agent-first shared core and audit all 71 MCP tools; recommend seven CLI-only candidates without removing them.
+- Add CLI-only Codex and Claude Code user registration, repair, dry run, status, local verification and uninstall; merge safe environment forwarding without storing values.
+- Enforce protocol-independent core and CLI execution with blocked-import regression tests. Add tomlkit for round-trip Codex configuration edits.
+
 ## 0.8.2
 
 - Recover missing Linux session-bus environment for trusted Task subprocesses from a validated current-user runtime directory/socket.

@@ -124,7 +124,7 @@ def test_cli_install_status_verify_and_uninstall(tmp_path, service):
     assert not cli("client", "status", "codex")["configured"]
 
 
-def test_core_and_cli_do_not_import_mcp(tmp_path):
+def test_core_and_cli_do_not_import_mcp(tmp_path, service):
     script = """
 import importlib.abc
 import sys

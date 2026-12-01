@@ -14,3 +14,6 @@
 - [Copier intelligence](docs/copier.md): provenance, questions, features, local versions and review-only plans
 - [Agent integration](docs/agent.md): onboarding, context budgets, checkpoints and compaction hooks
 - [Package discovery](docs/packages.md): three read-only package metadata operations
+
+- [Client installation](docs/client-installation.md): CLI-only Codex and Claude Code registration, status and verification.
+- [MCP audit](docs/mcp-audit.md): per-tool value and interface decisions.
