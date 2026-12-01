@@ -17,8 +17,16 @@ from .client_models import ClientRegistration
 SERVER = "dev-mcp"
 MAX_CONFIG = 8 * 1024 * 1024
 FORWARD = (
-    "PATH", "HOME", "USERPROFILE", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
-    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "SSH_AUTH_SOCK", "DEV_MCP_CONFIG", "DEV_MCP_REGISTRY",
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "XDG_RUNTIME_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "SSH_AUTH_SOCK",
+    "DEV_MCP_CONFIG",
+    "DEV_MCP_REGISTRY",
 )
 ENTRY_NAMES = {"dev-mcp", "dev-mcp.exe"}
 
@@ -29,10 +37,16 @@ def client_config(client: AgentClient, override: str | None = None) -> Path:
     if override:
         return Path(override).expanduser().absolute()
     if client == "codex":
-        return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser().absolute() / "config.toml"
+        return (
+            Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser().absolute()
+            / "config.toml"
+        )
     custom = os.environ.get("CLAUDE_CONFIG_DIR")
-    return ((Path(custom).expanduser().absolute() / ".claude.json") if custom
-            else Path.home() / ".claude.json")
+    return (
+        (Path(custom).expanduser().absolute() / ".claude.json")
+        if custom
+        else Path.home() / ".claude.json"
+    )
 
 
 def installed_executable() -> str:
@@ -77,7 +91,11 @@ def load_config(client: AgentClient, raw: bytes | None):
     try:
         if client == "codex":
             return tomlkit.parse(raw.decode("utf-8") if raw is not None else "")
-        value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object) if raw is not None else {}
+        value = (
+            json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+            if raw is not None
+            else {}
+        )
         if not isinstance(value, dict):
             raise ValueError
         return value
@@ -121,8 +139,14 @@ def forwarding_names(client: AgentClient, entry) -> list[str]:
         values = entry.get("env_vars", [])
         if not isinstance(values, list):
             raise ValueError("Invalid env_vars in Dev MCP registration")
-        return sorted({value if isinstance(value, str) else value.get("name", "")
-                       for value in values if isinstance(value, (str, MutableMapping))} - {""})
+        return sorted(
+            {
+                value if isinstance(value, str) else value.get("name", "")
+                for value in values
+                if isinstance(value, (str, MutableMapping))
+            }
+            - {""}
+        )
     values = entry.get("env", {})
     if not isinstance(values, MutableMapping):
         raise ValueError("Invalid env in Dev MCP registration")
@@ -162,7 +186,9 @@ def write_config(path: Path, original: bytes | None, mode: int, content: bytes) 
             os.fsync(stream.fileno())
         os.chmod(temp, mode)
         if read_raw(path)[0] != original:
-            raise ValueError("Client configuration changed concurrently; close the client and retry")
+            raise ValueError(
+                "Client configuration changed concurrently; close the client and retry"
+            )
         os.replace(temp, path)
     finally:
         if temp is not None:
@@ -176,8 +202,11 @@ def inspect_client(client: AgentClient, override: str | None = None) -> ClientRe
     if entry is not None and not is_dev_mcp(entry):
         raise ValueError("Existing dev-mcp registration conflicts; review it manually")
     result = ClientRegistration(
-        client=client, config_path=str(path), state="configured" if entry is not None else "missing",
-        configured=entry is not None, client_available=shutil.which(client) is not None,
+        client=client,
+        config_path=str(path),
+        state="configured" if entry is not None else "missing",
+        configured=entry is not None,
+        client_available=shutil.which(client) is not None,
         executable=entry.get("command") if entry is not None else None,
         forwarding=forwarding_names(client, entry),
     )
@@ -192,8 +221,9 @@ def inspect_client(client: AgentClient, override: str | None = None) -> ClientRe
     return result
 
 
-def configure_client(client: AgentClient, override: str | None = None,
-                     dry_run: bool = False, remove: bool = False) -> ClientRegistration:
+def configure_client(
+    client: AgentClient, override: str | None = None, dry_run: bool = False, remove: bool = False
+) -> ClientRegistration:
     path = client_config(client, override)
     raw, mode = read_raw(path)
     document = load_config(client, raw)
@@ -218,7 +248,11 @@ def configure_client(client: AgentClient, override: str | None = None,
         update_entry(client, entry, executable)
         result.executable = executable
         result.forwarding = forwarding_names(client, entry)
-    text = tomlkit.dumps(document) if client == "codex" else json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    text = (
+        tomlkit.dumps(document)
+        if client == "codex"
+        else json.dumps(document, indent=2, ensure_ascii=False) + "\n"
+    )
     content = text.encode("utf-8")
     # Preserve a byte-for-byte existing config on semantically unchanged installs.
     if not remove and raw is not None and load_config(client, raw) == document:
@@ -226,7 +260,11 @@ def configure_client(client: AgentClient, override: str | None = None,
         return result
     if dry_run:
         result.state = "planned"
-        result.warnings.append("Would " + ("remove" if remove else state.removesuffix("ed")) + " user registration; no files written")
+        result.warnings.append(
+            "Would "
+            + ("remove" if remove else state.removesuffix("ed"))
+            + " user registration; no files written"
+        )
         return result
     write_config(path, raw, mode, content)
     result = inspect_client(client, override)

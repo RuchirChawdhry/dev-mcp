@@ -662,8 +662,13 @@ def package_documentation(
 
 
 @app.command
-def install(client: AgentClient, *, config_file: str | None = None,
-            dry_run: bool = False, json: bool = False):
+def install(
+    client: AgentClient,
+    *,
+    config_file: str | None = None,
+    dry_run: bool = False,
+    json: bool = False,
+):
     """Install or repair the user-level Dev MCP registration, without starting the agent."""
     from .client_config import configure_client
 
@@ -671,8 +676,13 @@ def install(client: AgentClient, *, config_file: str | None = None,
 
 
 @app.command
-def uninstall(client: AgentClient, *, config_file: str | None = None,
-              dry_run: bool = False, json: bool = False):
+def uninstall(
+    client: AgentClient,
+    *,
+    config_file: str | None = None,
+    dry_run: bool = False,
+    json: bool = False,
+):
     """Remove only the user-level Dev MCP registration; keep the installed CLI."""
     from .client_config import configure_client
 

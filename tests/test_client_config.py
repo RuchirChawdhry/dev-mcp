@@ -61,8 +61,14 @@ def test_new_codex_registration(tmp_path, executable):
 
 def test_claude_preserve_and_forward(tmp_path, executable, monkeypatch):
     path = tmp_path / ".claude.json"
-    path.write_text(json.dumps({"projects": {"example": {"trust": False}},
-                                "mcpServers": {"other": {"command": "other"}}}))
+    path.write_text(
+        json.dumps(
+            {
+                "projects": {"example": {"trust": False}},
+                "mcpServers": {"other": {"command": "other"}},
+            }
+        )
+    )
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "secret-session-address")
     result = client_config.configure_client("claude", str(path))
     assert result.state == "installed"
@@ -78,12 +84,15 @@ def test_claude_preserve_and_forward(tmp_path, executable, monkeypatch):
     assert client_config.configure_client("claude", str(path), remove=True).state == "removed"
 
 
-@pytest.mark.parametrize(("client", "raw"), [
-    ("codex", '[mcp_servers.dev-mcp]\nurl = "https://example.org"\n'),
-    ("claude", '{"mcpServers":{"dev-mcp":{"command":"other","args":[]}}}'),
-    ("codex", '[invalid'),
-    ("claude", '{"a":1,"a":2}'),
-])
+@pytest.mark.parametrize(
+    ("client", "raw"),
+    [
+        ("codex", '[mcp_servers.dev-mcp]\nurl = "https://example.org"\n'),
+        ("claude", '{"mcpServers":{"dev-mcp":{"command":"other","args":[]}}}'),
+        ("codex", "[invalid"),
+        ("claude", '{"a":1,"a":2}'),
+    ],
+)
 def test_conflicting_or_invalid_config_never_overwritten(tmp_path, executable, client, raw):
     path = tmp_path / "config"
     path.write_text(raw, encoding="utf-8")
@@ -111,7 +120,9 @@ def test_cli_install_status_verify_and_uninstall(tmp_path, service):
     def cli(*args):
         process = subprocess.run(
             [sys.executable, "-m", "dev_mcp", *args, "--config-file", str(path), "--json"],
-            capture_output=True, text=True, timeout=45,
+            capture_output=True,
+            text=True,
+            timeout=45,
         )
         assert process.returncode == 0, process.stdout + process.stderr
         return json.loads(process.stdout)
@@ -144,7 +155,11 @@ assert not inspect_client('codex', sys.argv[1]).configured
 assert not any(name.split('.')[0] in {'fastmcp', 'mcp'} for name in sys.modules)
 app(['client', 'status', 'codex', '--config-file', sys.argv[1], '--json'])
 """
-    result = subprocess.run([sys.executable, "-c", script, str(tmp_path / "config.toml")],
-                            capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path / "config.toml")],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
     assert result.returncode == 0, result.stdout + result.stderr
     assert not json.loads(result.stdout)["configured"]

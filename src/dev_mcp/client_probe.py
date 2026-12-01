@@ -11,7 +11,9 @@ from .client_models import ClientProbe
 def verify_client(client: AgentClient, override: str | None = None) -> ClientProbe:
     configured = inspect_client(client, override)
     if not configured.configured or configured.executable is None:
-        return ClientProbe(client=client, connected=False, detail="Install this client registration first")
+        return ClientProbe(
+            client=client, connected=False, detail="Install this client registration first"
+        )
 
     async def probe():
         from fastmcp import Client
@@ -19,17 +21,25 @@ def verify_client(client: AgentClient, override: str | None = None) -> ClientPro
 
         env = {name: os.environ[name] for name in FORWARD if name in os.environ}
         async with Client(
-            StdioTransport(command=configured.executable, args=["serve"], env=env, keep_alive=False),
+            StdioTransport(
+                command=configured.executable, args=["serve"], env=env, keep_alive=False
+            ),
             timeout=20,
         ) as connection:
             tools = await connection.list_tools()
             result = await connection.call_tool("doctor")
             data = result.structured_content or {}
-            return ClientProbe(client=client, connected=not result.is_error, tool_count=len(tools),
-                               doctor_ok=data.get("ok"), detail="Local stdio probe; does not launch the agent client")
+            return ClientProbe(
+                client=client,
+                connected=not result.is_error,
+                tool_count=len(tools),
+                doctor_ok=data.get("ok"),
+                detail="Local stdio probe; does not launch the agent client",
+            )
 
     try:
         return asyncio.run(asyncio.wait_for(probe(), timeout=30))
     except Exception as exc:
-        return ClientProbe(client=client, connected=False,
-                           detail=f"Local stdio probe failed: {type(exc).__name__}")
+        return ClientProbe(
+            client=client, connected=False, detail=f"Local stdio probe failed: {type(exc).__name__}"
+        )

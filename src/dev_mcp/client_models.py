@@ -11,7 +11,9 @@ from .models import Model
 class ClientRegistration(Model):
     client: AgentClient
     config_path: str
-    state: Literal["missing", "configured", "installed", "updated", "unchanged", "removed", "planned"]
+    state: Literal[
+        "missing", "configured", "installed", "updated", "unchanged", "removed", "planned"
+    ]
     configured: bool
     changed: bool = False
     client_available: bool
