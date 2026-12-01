@@ -17,7 +17,8 @@ tasks = App(name="tasks")
 git = App(name="git")
 context = App(name="context")
 config = App(name="config")
-for group in (projects, project_app, tasks, git, context, config):
+verification = App(name="verification")
+for group in (projects, project_app, tasks, git, context, config, verification):
     app.command(group)
 
 
@@ -152,6 +153,31 @@ def cancel_task(project: str, execution_id: str, *, json: bool = False):
 @tasks.command(name="results")
 def task_results(project: str, *, limit: int = 20, json: bool = False):
     invoke(DevelopmentService.task_results, json, project, limit)
+
+
+@verification.command(name="runners")
+def test_runners(project: str, *, json: bool = False):
+    invoke(DevelopmentService.discover_test_runners, json, project)
+
+
+@verification.command(name="check")
+def run_checks(project: str, *, scope: str = "check", timeout: int = 300, json: bool = False):
+    result = invoke(DevelopmentService.run_checks, json, project, scope, timeout)
+    if result.state != "succeeded":
+        raise SystemExit(1)
+
+
+@verification.command(name="test")
+def run_tests(project: str, *, files: list[str] | None = None, match: str | None = None,
+              timeout: int = 600, json: bool = False):
+    result = invoke(DevelopmentService.run_tests, json, project, files, match, timeout)
+    if result.state != "succeeded":
+        raise SystemExit(1)
+
+
+@verification.command(name="results")
+def test_results(project: str, *, json: bool = False):
+    invoke(DevelopmentService.test_results, json, project)
 
 
 @git.command(name="status")

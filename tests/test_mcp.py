@@ -34,6 +34,10 @@ def test_mcp_shared_services(service, make_project):
                 "running_tasks",
                 "cancel_task",
                 "task_results",
+                "discover_test_runners",
+                "run_checks",
+                "run_tests",
+                "test_results",
             }
             result = await client.call_tool("project_context", {"project": str(root)})
             assert expected.id in str(result)

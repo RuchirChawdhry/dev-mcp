@@ -223,5 +223,16 @@ class DevelopmentService:
             lines.append(f"Copier: {resolved.template_source} @ {resolved.template_version}")
         if resolved.features:
             lines.append("Features: " + ", ".join(k for k, v in resolved.features.items() if v))
+        verification = test_results(resolved)
+        if verification.reports:
+            latest = verification.reports[0]
+            lines.append(f"Tests: {latest.path}; {latest.passed} passed, {latest.failed} failed, "
+                         f"{latest.skipped} skipped; freshness={latest.freshness}")
+        else:
+            lines.append("Tests: no recognized report")
+        previous = self.executions.list(resolved.id, limit=1)
+        if previous:
+            last = previous[0]
+            lines.append(f"Last task: {last.task}; {last.state}")
         lines.extend(f"Docs: {url}" for url in resolved.documentation[:8])
         return ContextSummary(project_id=resolved.id, summary="\n".join(lines)[:2500])
