@@ -1,6 +1,7 @@
 from test_copier import commit, git
 
 
+# Guard copier inspection baseline against regressions.
 def test_copier_inspection_baseline(benchmark, service, make_project, tmp_path):
     template = tmp_path / "template-benchmark"
     template.mkdir()

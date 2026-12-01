@@ -12,15 +12,18 @@ from .registry import Registry
 TTL_SECONDS = 7 * 24 * 60 * 60
 
 
+# Validate session in a single reusable operation.
 def validate_session(client: AgentClient, session: str) -> None:
     if client not in {"codex", "claude"} or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,150}", session):
         raise ValueError("Invalid client/session identifier")
 
 
 class SnapshotStore:
+    # Keep reusable state local to this instance.
     def __init__(self, registry: Registry):
         self.registry = registry
 
+    # Keep prepare behavior consistent across callers.
     def prepare(self, db):
         db.execute(
             "CREATE TABLE IF NOT EXISTS agent_snapshots ("
@@ -29,6 +32,7 @@ class SnapshotStore:
             "PRIMARY KEY(project_id,client,session))"
         )
 
+    # Keep save behavior consistent across callers.
     def save(
         self,
         project: Project,
@@ -69,6 +73,7 @@ class SnapshotStore:
             )
         return snap
 
+    # Keep load behavior consistent across callers.
     def load(self, project: Project, client: AgentClient, session: str) -> Snapshot | None:
         validate_session(client, session)
         with self.registry.connect() as db:
@@ -80,6 +85,7 @@ class SnapshotStore:
             ).fetchone()
         return Snapshot.model_validate_json(row[0]) if row else None
 
+    # Keep list behavior consistent across callers.
     def list(
         self, project: Project, client: AgentClient | None = None, limit: int = 10
     ) -> CheckpointInventory:
@@ -113,6 +119,7 @@ class SnapshotStore:
             project_id=project.id, checkpoints=checkpoints, truncated=len(rows) > limit
         )
 
+    # Keep clear behavior consistent across callers.
     def clear(self, project: Project, client: AgentClient, session: str) -> bool:
         validate_session(client, session)
         with self.registry.connect() as db:

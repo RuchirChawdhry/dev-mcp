@@ -1,6 +1,7 @@
 import subprocess
 
 
+# Guard recursive taskfile includes against regressions.
 def test_recursive_taskfile_includes(service, make_project, monkeypatch):
     root = make_project("includes")
     sub = root / "tasks"
@@ -24,6 +25,7 @@ def test_recursive_taskfile_includes(service, make_project, monkeypatch):
     )
     (sub / "flat.yml").write_text("version: '3'\ntasks:\n  lint: {}\n", encoding="utf-8")
 
+    # Keep forbidden behavior consistent across callers.
     def forbidden(*args, **kwargs):
         raise AssertionError("Task discovery executed a process")
 
@@ -40,6 +42,7 @@ def test_recursive_taskfile_includes(service, make_project, monkeypatch):
     assert not any("absent" in warning for warning in inventory.warnings)
 
 
+# Guard workspace boundary and conflicts against regressions.
 def test_workspace_boundary_and_conflicts(service, make_project, tmp_path):
     root = make_project("boundary")
     outside = tmp_path / "outside.yml"
@@ -56,6 +59,7 @@ def test_workspace_boundary_and_conflicts(service, make_project, tmp_path):
     assert any("Conflicting" in warning for warning in result.warnings)
 
 
+# Guard capability provenance and ambiguity against regressions.
 def test_capability_provenance_and_ambiguity(service, make_project):
     root = make_project("capabilities")
     (root / "sub.yml").write_text("tasks:\n  build: {}\n  lint: {}\n", encoding="utf-8")

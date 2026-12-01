@@ -12,6 +12,7 @@ from dev_mcp.discovery import find_root
 from dev_mcp.service import DevelopmentService
 
 
+# Guard discovery does not execute tasks against regressions.
 def test_discovery_does_not_execute_tasks(service, make_project, monkeypatch):
     root = make_project("alpha")
     frontend = root / "frontend"
@@ -21,6 +22,7 @@ def test_discovery_does_not_execute_tasks(service, make_project, monkeypatch):
         "_src_path: example/template\n_commit: v1\nenable_unused: false\n", encoding="utf-8"
     )
 
+    # Keep forbidden behavior consistent across callers.
     def forbidden(*args, **kwargs):
         raise AssertionError("Static discovery executed a command")
 
@@ -36,6 +38,7 @@ def test_discovery_does_not_execute_tasks(service, make_project, monkeypatch):
     assert service.list_projects() == []
 
 
+# Guard registry concurrent projects against regressions.
 def test_registry_concurrent_projects(service, make_project):
     roots = [make_project(f"project-{i}") for i in range(8)]
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -48,6 +51,7 @@ def test_registry_concurrent_projects(service, make_project):
     assert len(service.list_projects()) == len(roots) - 1
 
 
+# Guard duplicate names and live refresh against regressions.
 def test_duplicate_names_and_live_refresh(service, make_project):
     first = make_project("duplicate", "first")
     second = make_project("duplicate", "second")
@@ -61,6 +65,7 @@ def test_duplicate_names_and_live_refresh(service, make_project):
     assert service.project_context(str(second)).id == b.id
 
 
+# Guard configuration roundtrip against regressions.
 def test_configuration_roundtrip(service, tmp_path):
     path = service.configuration
     path.write_text(
@@ -78,6 +83,7 @@ def test_configuration_roundtrip(service, tmp_path):
         load_global(path)
 
 
+# Guard discovery limits and summary against regressions.
 def test_discovery_limits_and_summary(service, make_project, tmp_path):
     root = make_project("alpha")
     make_project("beta")
@@ -92,6 +98,7 @@ def test_discovery_limits_and_summary(service, make_project, tmp_path):
     assert len(summary.summary) <= 2500
 
 
+# Guard manifest mapping against regressions.
 def test_manifest_mapping(service, make_project):
     root = make_project("alpha")
     (root / ".dev-mcp.yml").write_text(
@@ -103,8 +110,10 @@ def test_manifest_mapping(service, make_project):
     assert result.warnings
 
 
+# Guard git worktrees against regressions.
 @pytest.mark.skipif(not shutil.which("git"), reason="Git unavailable")
 def test_git_worktrees(service, tmp_path):
+    # Keep git behavior consistent across callers.
     def git(*args, cwd):
         subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
 
@@ -135,6 +144,7 @@ def test_git_worktrees(service, tmp_path):
     assert find_root(worktree / "new.txt") == worktree
 
 
+# Guard cli json against regressions.
 def test_cli_json(service, make_project):
     root = make_project("cli")
     result = subprocess.run(

@@ -1,3 +1,4 @@
+# Guard agent context baseline against regressions.
 def test_agent_context_baseline(benchmark, service, make_project):
     root = make_project("agent-benchmark")
     (root / "AGENTS.md").write_text("Use native project tasks.\n" * 400, encoding="utf-8")
@@ -7,6 +8,7 @@ def test_agent_context_baseline(benchmark, service, make_project):
     assert 0 < result.token_upper_bound <= 4000
 
 
+# Guard agent restore baseline against regressions.
 def test_agent_restore_baseline(benchmark, service, make_project):
     root = str(make_project("restore-benchmark"))
     service.agent_snapshot(

@@ -7,8 +7,10 @@ import pytest
 from dev_mcp.adapters import forge
 
 
+# Keep forge project behavior consistent across callers.
 @pytest.fixture
 def forge_project(make_project):
+    # Keep create behavior consistent across callers.
     def create(name, remote):
         root = make_project(name)
         subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
@@ -22,6 +24,7 @@ def forge_project(make_project):
     return create
 
 
+# Keep run row behavior consistent across callers.
 def run_row(id, repo="owner/project", status="completed", conclusion="success"):
     return {
         "id": id,
@@ -35,14 +38,17 @@ def run_row(id, repo="owner/project", status="completed", conclusion="success"):
     }
 
 
+# Keep fake cli behavior consistent across callers.
 def fake_cli(monkeypatch, respond):
     original_run = subprocess.run
     original_which = shutil.which
     calls = []
 
+    # Keep which behavior consistent across callers.
     def which(name):
         return name if name in {"gh", "tea"} else original_which(name)
 
+    # Isolate execution from surrounding orchestration.
     def run(args, **kwargs):
         if args[0] not in {"gh", "tea"}:
             return original_run(args, **kwargs)
@@ -61,9 +67,11 @@ def fake_cli(monkeypatch, respond):
     return calls
 
 
+# Guard github repo runs and issues against regressions.
 def test_github_repo_runs_and_issues(service, forge_project, monkeypatch):
     root = forge_project("github", "git@github.com:owner/project.git")
 
+    # Keep respond behavior consistent across callers.
     def respond(name, endpoint):
         assert name == "gh"
         if "/issues?" in endpoint:
@@ -88,9 +96,11 @@ def test_github_repo_runs_and_issues(service, forge_project, monkeypatch):
     )
 
 
+# Guard gitea repo and account against regressions.
 def test_gitea_repo_and_account(service, forge_project, monkeypatch):
     root = forge_project("gitea", "http://git.local/owner/project.git")
 
+    # Keep respond behavior consistent across callers.
     def respond(name, endpoint):
         assert name == "tea"
         if "/issues?" in endpoint:
@@ -109,9 +119,11 @@ def test_gitea_repo_and_account(service, forge_project, monkeypatch):
     assert all(args[args.index("--remote") + 1] == "origin" and cwd == root for args, cwd in calls)
 
 
+# Guard account aggregation and partial results against regressions.
 def test_account_aggregation_and_partial_results(service, forge_project, monkeypatch):
     root = forge_project("account", "https://github.com/owner/project.git")
 
+    # Keep respond behavior consistent across callers.
     def respond(name, endpoint):
         if endpoint.startswith("user/repos?"):
             assert "affiliation=owner" in endpoint
@@ -135,6 +147,7 @@ def test_account_aggregation_and_partial_results(service, forge_project, monkeyp
     assert len(calls) == 4
 
 
+# Guard unknown host and missing cli against regressions.
 def test_unknown_host_and_missing_cli(service, forge_project, monkeypatch):
     root = forge_project("custom", "ssh://git@forge.example:2222/owner/project.git")
     with pytest.raises(ValueError, match="Unknown forge"):
@@ -148,6 +161,7 @@ def test_unknown_host_and_missing_cli(service, forge_project, monkeypatch):
         service.recent_runs(str(root))
 
 
+# Guard errors do not expose credentials against regressions.
 def test_errors_do_not_expose_credentials(service, forge_project, monkeypatch):
     root = forge_project("redaction", "https://user:secret-token@github.com/owner/project.git")
     fake_cli(

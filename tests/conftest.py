@@ -5,6 +5,7 @@ import pytest
 from dev_mcp.service import DevelopmentService
 
 
+# Keep service behavior consistent across callers.
 @pytest.fixture
 def service(tmp_path: Path, monkeypatch) -> DevelopmentService:
     config = tmp_path / "config.yml"
@@ -14,8 +15,10 @@ def service(tmp_path: Path, monkeypatch) -> DevelopmentService:
     return DevelopmentService()
 
 
+# Keep make project behavior consistent across callers.
 @pytest.fixture
 def make_project(tmp_path):
+    # Keep create behavior consistent across callers.
     def create(name: str, folder: str | None = None) -> Path:
         root = tmp_path / (folder or name)
         root.mkdir(parents=True)

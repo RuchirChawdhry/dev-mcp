@@ -32,6 +32,7 @@ MANAGERS = {
 }
 
 
+# Keep available managers behavior consistent across callers.
 def available_managers() -> dict[str, list[str]]:
     return {
         ecosystem: [name for name in managers if executable_path(name)]
@@ -55,6 +56,7 @@ HANDLERS = {
 }
 
 
+# Inspect package in a single reusable operation.
 def inspect_package(
     ecosystem: Ecosystem, operation: Operation, query: str, limit: int = 10
 ) -> PackageResult:
@@ -81,16 +83,19 @@ def inspect_package(
     return result
 
 
+# Search a registry or installed metadata, depending on the manager.
 def search_packages(ecosystem: Ecosystem, query: str, limit: int = 10) -> PackageResult:
     """Search a registry or installed metadata, depending on the manager."""
     return inspect_package(ecosystem, "search", query, limit)
 
 
+# Return direct declared dependencies, never a resolved installation graph.
 def package_dependencies(ecosystem: Ecosystem, package: str) -> PackageResult:
     """Return direct declared dependencies, never a resolved installation graph."""
     return inspect_package(ecosystem, "dependencies", package)
 
 
+# Return declared reference links without following them.
 def package_documentation(ecosystem: Ecosystem, package: str) -> PackageResult:
     """Return declared reference links without following them."""
     result = inspect_package(ecosystem, "documentation", package)
@@ -100,6 +105,7 @@ def package_documentation(ecosystem: Ecosystem, package: str) -> PackageResult:
     return result
 
 
+# Keep infer ecosystem behavior consistent across callers.
 def infer_ecosystem(project: Project) -> Ecosystem:
     stacks = set(project.stacks)
     candidates = []

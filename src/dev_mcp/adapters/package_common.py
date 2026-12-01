@@ -17,6 +17,7 @@ MAX_RESULTS = 100
 NAME = re.compile(r"[A-Za-z0-9@][A-Za-z0-9_.@/+:-]{0,199}")
 
 
+# Keep validate behavior consistent across callers.
 def validate(query: str, exact: bool = False) -> str:
     query = query.strip()
     if not query or len(query) > 200 or query.startswith("-") or any(ord(c) < 32 for c in query):
@@ -26,6 +27,7 @@ def validate(query: str, exact: bool = False) -> str:
     return query
 
 
+# Keep executable path behavior consistent across callers.
 def executable_path(manager: str) -> str | None:
     found = shutil.which(manager)
     if found or manager != "brew":
@@ -40,6 +42,7 @@ def executable_path(manager: str) -> str | None:
     )
 
 
+# Isolate execution from surrounding orchestration.
 def run(manager: str, *args: str) -> str:
     executable = executable_path(manager)
     if not executable:
@@ -94,16 +97,19 @@ def run(manager: str, *args: str) -> str:
         return raw.decode("utf-8-sig", errors="replace")
 
 
+# Keep obj behavior consistent across callers.
 def obj(text: str):
     return json.loads(text)
 
 
+# Keep clean behavior consistent across callers.
 def clean(value, limit: int = 300) -> str | None:
     if not isinstance(value, str):
         return None
     return " ".join(value.split())[:limit] or None
 
 
+# Keep hit behavior consistent across callers.
 def hit(result: PackageResult, name, version=None, description=None):
     if isinstance(name, str) and name and len(result.packages) < MAX_RESULTS:
         result.packages.append(
@@ -113,6 +119,7 @@ def hit(result: PackageResult, name, version=None, description=None):
         result.truncated = True
 
 
+# Keep dep behavior consistent across callers.
 def dep(result: PackageResult, name, constraint=None, kind="runtime"):
     if isinstance(name, str) and name and len(result.dependencies) < MAX_RESULTS:
         result.dependencies.append(
@@ -122,6 +129,7 @@ def dep(result: PackageResult, name, constraint=None, kind="runtime"):
         result.truncated = True
 
 
+# Keep link behavior consistent across callers.
 def link(result: PackageResult, label, value):
     if not isinstance(value, str):
         return
@@ -146,11 +154,13 @@ def link(result: PackageResult, label, value):
         result.links.append(PackageLink(label=clean(label, 80) or "Reference", url=url))
 
 
+# Keep unsupported behavior consistent across callers.
 def unsupported(result: PackageResult, message: str):
     result.status = "unsupported"
     result.warnings.append(message)
 
 
+# Keep partial behavior consistent across callers.
 def partial(result: PackageResult, message: str):
     result.status = "partial"
     result.warnings.append(message)

@@ -14,6 +14,7 @@ from ..models import Project
 from .common import MAX_ITEMS, python_trees
 
 
+# Keep module name behavior consistent across callers.
 def module_name(path: str) -> tuple[str, bool]:
     parts = list(PurePosixPath(path).with_suffix("").parts)
     if parts[0] == "src" and len(parts) > 1:
@@ -25,6 +26,7 @@ def module_name(path: str) -> tuple[str, bool]:
 
 
 class PythonAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None:
         if "python" not in project.stacks and not (project.root / "app").is_dir():
             return None
@@ -35,6 +37,7 @@ class PythonAdapter:
         )
 
 
+# List modules in a single reusable operation.
 def list_modules(project: Project, query: str = "", limit: int = 100) -> PythonInventory:
     if not 1 <= limit <= MAX_ITEMS:
         raise ValueError("limit must be 1–200")
@@ -52,6 +55,7 @@ def list_modules(project: Project, query: str = "", limit: int = 100) -> PythonI
     )
 
 
+# List imports in a single reusable operation.
 def list_imports(project: Project, module: str = "", limit: int = 100) -> ImportInventory:
     if not 1 <= limit <= MAX_ITEMS:
         raise ValueError("limit must be 1–200")

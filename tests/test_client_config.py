@@ -11,6 +11,7 @@ import pytest
 from dev_mcp import client_config
 
 
+# Keep executable behavior consistent across callers.
 @pytest.fixture
 def executable(monkeypatch):
     path = str(Path(sys.executable).parent / ("dev-mcp.exe" if os.name == "nt" else "dev-mcp"))
@@ -18,6 +19,7 @@ def executable(monkeypatch):
     return path
 
 
+# Guard codex install repair preserve and remove against regressions.
 def test_codex_install_repair_preserve_and_remove(tmp_path, executable):
     path = tmp_path / "config.toml"
     path.write_text(
@@ -47,6 +49,7 @@ def test_codex_install_repair_preserve_and_remove(tmp_path, executable):
     assert tomllib.loads(path.read_text())["mcp_servers"] == {"other": {"command": "other"}}
 
 
+# Guard new codex registration against regressions.
 def test_new_codex_registration(tmp_path, executable):
     path = tmp_path / "new" / "config.toml"
     assert not path.exists()
@@ -59,6 +62,7 @@ def test_new_codex_registration(tmp_path, executable):
         assert path.stat().st_mode & 0o777 == 0o600
 
 
+# Guard claude preserve and forward against regressions.
 def test_claude_preserve_and_forward(tmp_path, executable, monkeypatch):
     path = tmp_path / ".claude.json"
     path.write_text(
@@ -84,6 +88,7 @@ def test_claude_preserve_and_forward(tmp_path, executable, monkeypatch):
     assert client_config.configure_client("claude", str(path), remove=True).state == "removed"
 
 
+# Guard conflicting or invalid config never overwritten against regressions.
 @pytest.mark.parametrize(
     ("client", "raw"),
     [
@@ -102,6 +107,7 @@ def test_conflicting_or_invalid_config_never_overwritten(tmp_path, executable, c
     assert path.read_bytes() == before
 
 
+# Guard defaults and dry run against regressions.
 def test_defaults_and_dry_run(tmp_path, monkeypatch, executable):
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
@@ -112,11 +118,13 @@ def test_defaults_and_dry_run(tmp_path, monkeypatch, executable):
     assert not (tmp_path / "codex").exists()
 
 
+# Guard cli install status verify and uninstall against regressions.
 def test_cli_install_status_verify_and_uninstall(tmp_path, service):
     if not shutil.which("dev-mcp"):
         pytest.skip("Installed CLI entry point unavailable")
     path = tmp_path / "codex.toml"
 
+    # Keep cli behavior consistent across callers.
     def cli(*args):
         process = subprocess.run(
             [sys.executable, "-m", "dev_mcp", *args, "--config-file", str(path), "--json"],
@@ -135,6 +143,7 @@ def test_cli_install_status_verify_and_uninstall(tmp_path, service):
     assert not cli("client", "status", "codex")["configured"]
 
 
+# Guard core and cli do not import mcp against regressions.
 def test_core_and_cli_do_not_import_mcp(tmp_path, service):
     script = """
 import importlib.abc

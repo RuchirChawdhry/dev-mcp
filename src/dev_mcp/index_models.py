@@ -90,5 +90,5 @@ class ReferenceSearch(Model):
     project_ids: list[str] = Field(default_factory=list)
     hits: list[ReferenceHit] = Field(default_factory=list)
     truncated: bool = False
-    method: Literal["lexical"] = "lexical"
+    method: Literal["lexical", "ast", "mixed"] = "lexical"
     warnings: list[str] = Field(default_factory=list)

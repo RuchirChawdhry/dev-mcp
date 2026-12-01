@@ -21,6 +21,7 @@ MAX_TASKS = 2000
 MAX_FILE_BYTES = 1024 * 1024
 
 
+# Keep taskfile at behavior consistent across callers.
 def taskfile_at(path: Path) -> Path | None:
     if path.is_file():
         return path
@@ -29,10 +30,12 @@ def taskfile_at(path: Path) -> Path | None:
     return None
 
 
+# Keep static path behavior consistent across callers.
 def static_path(value: str) -> bool:
     return bool(value) and not any(token in value for token in ("{{", "}}", "$", "://", "\n"))
 
 
+# List tasks in a single reusable operation.
 def list_tasks(project: Project) -> TaskInventory:
     root = project.root.resolve()
     inventory = TaskInventory(project_id=project.id)
@@ -43,6 +46,7 @@ def list_tasks(project: Project) -> TaskInventory:
     found: dict[str, TaskInfo] = {}
     files = 0
 
+    # Keep walk behavior consistent across callers.
     def walk(
         path: Path,
         namespace: str,
@@ -162,6 +166,7 @@ def list_tasks(project: Project) -> TaskInventory:
     return inventory
 
 
+# Inspect task in a single reusable operation.
 def inspect_task(project: Project, name: str) -> TaskDetail:
     inventory = list_tasks(project)
     exact = [task for task in inventory.tasks if task.name == name]
@@ -190,6 +195,7 @@ def inspect_task(project: Project, name: str) -> TaskDetail:
     commands = metadata.get("cmds", []) or []
     deps = metadata.get("deps", []) or []
 
+    # Keep describe behavior consistent across callers.
     def describe(item):
         if isinstance(item, str):
             return item

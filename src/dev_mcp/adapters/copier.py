@@ -47,6 +47,7 @@ SENSITIVE = re.compile(
 )
 
 
+# Keep relative path behavior consistent across callers.
 def relative_path(value: str) -> str:
     if not isinstance(value, str) or not value or "\\" in value or "\0" in value:
         raise ValueError("Expected a workspace-relative path")
@@ -56,6 +57,7 @@ def relative_path(value: str) -> str:
     return path.as_posix()
 
 
+# Keep safe file behavior consistent across callers.
 def safe_file(root: Path, value: str) -> Path:
     path = root / relative_path(value)
     resolved = path.resolve()
@@ -64,6 +66,7 @@ def safe_file(root: Path, value: str) -> Path:
     return path
 
 
+# Keep small read behavior consistent across callers.
 def small_read(path: Path, limit: int = MAX_DOC) -> bytes:
     with path.open("rb") as stream:
         data = stream.read(limit + 1)
@@ -72,6 +75,7 @@ def small_read(path: Path, limit: int = MAX_DOC) -> bytes:
     return data
 
 
+# Keep yaml mapping behavior consistent across callers.
 def yaml_mapping(raw: bytes) -> dict:
     parser = YAML(typ="safe")
     parser.allow_duplicate_keys = False
@@ -93,6 +97,7 @@ def yaml_mapping(raw: bytes) -> dict:
     return result
 
 
+# Keep source display behavior consistent across callers.
 def source_display(value) -> str | None:
     if not isinstance(value, str):
         return None
@@ -111,6 +116,7 @@ def source_display(value) -> str | None:
     return value[:500]
 
 
+# Keep answers behavior consistent across callers.
 def answers(project: Project) -> tuple[str | None, dict]:
     config = load_project(project.root)
     value = config.copier_answers_file or ".copier-answers.yml"
@@ -124,6 +130,7 @@ def answers(project: Project) -> tuple[str | None, dict]:
     return path.relative_to(project.root).as_posix(), yaml_mapping(small_read(path))
 
 
+# Keep template root behavior consistent across callers.
 def template_root(project: Project, template: str | None = None) -> Path | None:
     configured = template or load_project(project.root).copier_template
     if configured:
@@ -137,6 +144,7 @@ def template_root(project: Project, template: str | None = None) -> Path | None:
     return None
 
 
+# Keep git behavior consistent across callers.
 def git(root: Path, *args: str, required: bool = True) -> bytes | None:
     executable = shutil.which("git")
     if executable is None:
@@ -175,6 +183,7 @@ def git(root: Path, *args: str, required: bool = True) -> bytes | None:
     return proc.stdout
 
 
+# Keep revision behavior consistent across callers.
 def revision(root: Path, ref: str) -> str | None:
     if (
         not isinstance(ref, str)
@@ -195,6 +204,7 @@ class Snapshot:
     root: Path
     commit: str | None = None
 
+    # Keep read behavior consistent across callers.
     def read(self, path: str, limit: int = MAX_DOC) -> bytes:
         path = relative_path(path)
         if self.commit is None:
@@ -205,6 +215,7 @@ class Snapshot:
             raise ValueError("Git blob exceeds inspection size limit")
         return git(self.root, "cat-file", "blob", obj)
 
+    # Keep config behavior consistent across callers.
     def config(self) -> tuple[str, dict]:
         for name in CONFIG_NAMES:
             if self.commit is None and not (self.root / name).is_file():
@@ -224,6 +235,7 @@ class Snapshot:
         raise ValueError("Local template has no copier.yml or copier.yaml at selected revision")
 
 
+# Keep provenance behavior consistent across callers.
 def provenance(project: Project, template: str | None = None) -> Provenance:
     file, data = answers(project)
     root = template_root(project, template)
@@ -248,6 +260,7 @@ def provenance(project: Project, template: str | None = None) -> Provenance:
     return result
 
 
+# Keep snapshot behavior consistent across callers.
 def snapshot(project: Project, template: str | None = None, ref: str | None = None) -> Snapshot:
     root = template_root(project, template)
     if root is None:
@@ -268,6 +281,7 @@ def snapshot(project: Project, template: str | None = None, ref: str | None = No
 
 
 class CopierAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None:
         file, _ = answers(project)
         if file or any((project.root / name).is_file() for name in CONFIG_NAMES):
@@ -290,10 +304,12 @@ class CopierAdapter:
         return None
 
 
+# Keep dynamic behavior consistent across callers.
 def dynamic(value) -> bool:
     return isinstance(value, str) and any(mark in value for mark in ("{{", "{%", "{#"))
 
 
+# Keep safe value behavior consistent across callers.
 def safe_value(value):
     if isinstance(value, str):
         if "://" in value or "token=" in value.lower() or len(value) > 200:
@@ -302,6 +318,7 @@ def safe_value(value):
     return value if isinstance(value, (bool, int, float)) else None
 
 
+# Keep questions behavior consistent across callers.
 def questions(
     project: Project, template: str | None = None, ref: str | None = None
 ) -> AnswerInventory:
@@ -355,6 +372,7 @@ def questions(
     return result
 
 
+# Keep features behavior consistent across callers.
 def features(
     project: Project, template: str | None = None, ref: str | None = None
 ) -> FeatureInventory:
@@ -383,6 +401,7 @@ def features(
     return result
 
 
+# Keep parsed version behavior consistent across callers.
 def parsed_version(value: str | None) -> Version | None:
     if not value:
         return None
@@ -392,6 +411,7 @@ def parsed_version(value: str | None) -> Version | None:
         return None
 
 
+# Keep remote identity behavior consistent across callers.
 def remote_identity(value: str) -> str | None:
     if value.startswith("gh:"):
         value = "https://github.com/" + value[3:]
@@ -410,6 +430,7 @@ def remote_identity(value: str) -> str | None:
     return None
 
 
+# Keep source matches behavior consistent across callers.
 def source_matches(project: Project, root: Path, source: str | None) -> bool | None:
     if not source:
         return None
@@ -421,6 +442,7 @@ def source_matches(project: Project, root: Path, source: str | None) -> bool | N
     return expected == actual if expected and actual else None
 
 
+# Keep version metadata behavior consistent across callers.
 def version_metadata(project: Project, template: str | None = None) -> VersionInventory:
     origin = provenance(project, template)
     result = VersionInventory(project_id=project.id, provenance=origin)
@@ -486,6 +508,7 @@ def version_metadata(project: Project, template: str | None = None) -> VersionIn
     return result
 
 
+# Keep template status behavior consistent across callers.
 def template_status(project: Project, template: str | None = None) -> VersionInventory:
     result = version_metadata(project, template)
     recorded = parsed_version(result.recorded_version)
@@ -524,6 +547,7 @@ SKIP_DIRS = {
 DEFAULT_EXCLUDES = {"copier.yml", "copier.yaml", ".git", ".DS_Store", "__pycache__"}
 
 
+# Keep file inventory behavior consistent across callers.
 def file_inventory(snap: Snapshot, prefix: str = ".") -> tuple[list[str], bool]:
     prefix = relative_path(prefix)
     prefix_path = "" if prefix == "." else prefix + "/"
@@ -566,6 +590,7 @@ def file_inventory(snap: Snapshot, prefix: str = ".") -> tuple[list[str], bool]:
     return sorted(values), False
 
 
+# Keep template layout behavior consistent across callers.
 def template_layout(snap: Snapshot, config: dict):
     prefix = config.get("_subdirectory", ".") or "."
     suffix = config.get("_templates_suffix", ".jinja")
@@ -596,6 +621,7 @@ def template_layout(snap: Snapshot, config: dict):
     return entries, truncated
 
 
+# Keep compare structure behavior consistent across callers.
 def compare_structure(
     project: Project, template: str | None = None, ref: str | None = None, limit: int = 100
 ) -> TemplateComparison:
@@ -668,6 +694,7 @@ DEPENDENCY = re.compile(
 NODE_KEY = re.compile(r"['\x22]((?:@[\w.-]+/)?[\w.-]+)['\x22]\s*:\s*['\x22]")
 
 
+# Keep declared dependencies behavior consistent across callers.
 def declared_dependencies(project: Project) -> dict[str, set[str]]:
     result = {"python": set(), "node": set()}
     try:
@@ -703,6 +730,7 @@ def declared_dependencies(project: Project) -> dict[str, set[str]]:
     return result
 
 
+# Keep feature dependencies behavior consistent across callers.
 def feature_dependencies(
     project: Project, template: str | None = None, ref: str | None = None
 ) -> FeatureDependencies:
@@ -726,6 +754,7 @@ def feature_dependencies(
         guards: list[str] = []
         cursor = 0
 
+        # Inspect segment in a single reusable operation.
         def inspect_segment(segment, offset):
             if not guards:
                 return
@@ -787,6 +816,7 @@ def feature_dependencies(
     return result
 
 
+# Keep template docs behavior consistent across callers.
 def template_docs(
     project: Project, template: str | None = None, ref: str | None = None
 ) -> TemplateDocs:
@@ -825,6 +855,7 @@ def template_docs(
     return result
 
 
+# Keep installed copier behavior consistent across callers.
 def installed_copier() -> str | None:
     # Only query installed CLI; do not use uvx (which might install it).
     executable = shutil.which("copier")
@@ -846,11 +877,13 @@ def installed_copier() -> str | None:
     return None
 
 
+# Keep template doctor behavior consistent across callers.
 def template_doctor(
     project: Project, template: str | None = None, ref: str | None = None
 ) -> TemplateDoctor:
     result = TemplateDoctor(project_id=project.id)
 
+    # Append a bounded result using the shared representation.
     def add(name, status, detail):
         result.checks.append(CompatibilityCheck(name=name, status=status, detail=detail))
 
@@ -933,6 +966,7 @@ def template_doctor(
     return result
 
 
+# Keep plan generation behavior consistent across callers.
 def plan_generation(
     project: Project, destination: str, template: str | None = None, ref: str | None = None
 ) -> CopierPlan:
@@ -993,6 +1027,7 @@ def plan_generation(
     return result
 
 
+# Keep plan update behavior consistent across callers.
 def plan_update(
     project: Project, template: str | None = None, ref: str | None = None
 ) -> CopierPlan:

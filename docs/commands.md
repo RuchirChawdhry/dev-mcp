@@ -26,3 +26,7 @@ See [approved MCP inventory](mcp-audit.md#approved-v09-mcp-surface-authoritative
 ## CLI-only client administration
 
 `dev-mcp install CLIENT`, `dev-mcp uninstall CLIENT`, `dev-mcp client status CLIENT`, `dev-mcp client verify CLIENT`. See [client installation](client-installation.md).
+
+## Continuous service (CLI-only)
+
+See [background service](background-service.md): `dev-mcp service setup`, `install`, `run`, `status`, `control`, `analysis`, `knip`, `retry`.

@@ -26,6 +26,7 @@ from .common import MAX_ITEMS, json_document, local_path, read_document
 
 
 class EnvironmentAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability:
         return AdapterCapability(
             name="environment",
@@ -34,10 +35,12 @@ class EnvironmentAdapter:
         )
 
 
+# Keep toml document behavior consistent across callers.
 def toml_document(project: Project, path: str):
     return tomllib.loads(read_document(project, path))
 
 
+# Keep installed python behavior consistent across callers.
 def installed_python(project: Project):
     environment = project.root / ".venv"
     locations = [
@@ -57,6 +60,7 @@ def installed_python(project: Project):
     return bool(paths), versions
 
 
+# Keep dependency status behavior consistent across callers.
 def dependency_status(project: Project, limit: int = 150) -> DependencyInventory:
     if not 1 <= limit <= MAX_ITEMS:
         raise ValueError("limit must be 1–200")
@@ -203,6 +207,7 @@ def dependency_status(project: Project, limit: int = 150) -> DependencyInventory
     return result
 
 
+# Keep service status behavior consistent across callers.
 def service_status(project: Project, probe: bool = False) -> ServiceInventory:
     result = ServiceInventory(project_id=project.id)
     config = load_project(project.root)

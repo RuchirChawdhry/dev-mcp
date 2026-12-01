@@ -12,6 +12,7 @@ from dev_mcp.server import create_server
 from dev_mcp.service import DevelopmentService
 
 
+# Keep agent project behavior consistent across callers.
 @pytest.fixture
 def agent_project(make_project):
     root = make_project("agent-project")
@@ -32,6 +33,7 @@ def agent_project(make_project):
     return root
 
 
+# Guard nested instruction resolution and docs against regressions.
 def test_nested_instruction_resolution_and_docs(service, agent_project):
     root = str(agent_project)
     result = service.agent_instructions(root, "app/logic.py")
@@ -51,6 +53,7 @@ def test_nested_instruction_resolution_and_docs(service, agent_project):
         service.agent_instructions(root, "../outside.py")
 
 
+# Guard capabilities and budget against regressions.
 def test_capabilities_and_budget(service, agent_project):
     root = str(agent_project)
     tools = service.agent_tools(root)
@@ -73,6 +76,7 @@ def test_capabilities_and_budget(service, agent_project):
         service.agent_context(root, budget=10)
 
 
+# Guard snapshot restores fresh state and isolates sessions against regressions.
 def test_snapshot_restores_fresh_state_and_isolates_sessions(service, agent_project, make_project):
     root = str(agent_project)
     other = str(make_project("other-project"))
@@ -103,9 +107,11 @@ def test_snapshot_restores_fresh_state_and_isolates_sessions(service, agent_proj
     assert not peer.agent_restore(root, "codex", "session-1").snapshot_found
 
 
+# Guard concurrent checkpoint isolation against regressions.
 def test_concurrent_checkpoint_isolation(service, agent_project):
     root = str(agent_project)
 
+    # Keep save behavior consistent across callers.
     def save(i):
         return service.agent_snapshot(root, "codex", f"parallel-{i}", f"Task {i}")
 
@@ -117,6 +123,7 @@ def test_concurrent_checkpoint_isolation(service, agent_project):
         assert f"Task: Task {i}" in restored.context.text
 
 
+# Guard expired checkpoint is not restored against regressions.
 def test_expired_checkpoint_is_not_restored(service, agent_project):
     root = str(agent_project)
     service.agent_snapshot(root, "claude", "expired", "Old task")
@@ -125,6 +132,7 @@ def test_expired_checkpoint_is_not_restored(service, agent_project):
     assert not service.agent_restore(root, "claude", "expired").snapshot_found
 
 
+# Guard hook config and real subprocess against regressions.
 @pytest.mark.parametrize("client", ["codex", "claude"])
 def test_hook_config_and_real_subprocess(service, agent_project, client):
     root = str(agent_project)
@@ -146,6 +154,7 @@ def test_hook_config_and_real_subprocess(service, agent_project, client):
         "transcript_path": "/must/not/read/transcript.jsonl",
     }
 
+    # Route CLI operations through the shared service.
     def invoke(payload):
         result = subprocess.run(
             [sys.executable, "-m", "dev_mcp", "agent", "hook", client],
@@ -170,6 +179,7 @@ def test_hook_config_and_real_subprocess(service, agent_project, client):
     assert "Resume active task" not in fresh
 
 
+# Guard agent cli mcp parity against regressions.
 def test_agent_cli_mcp_parity(service, agent_project):
     root = str(agent_project)
     result = subprocess.run(
@@ -181,6 +191,7 @@ def test_agent_cli_mcp_parity(service, agent_project):
     )
     expected = json.loads(result.stdout)
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         async with Client(create_server(service)) as client:
             actual = await client.call_tool("compact_context", {"project": root})
@@ -190,6 +201,7 @@ def test_agent_cli_mcp_parity(service, agent_project):
     asyncio.run(verify())
 
 
+# Guard checkpoint inventory against regressions.
 def test_checkpoint_inventory(service, agent_project, make_project):
     root = str(agent_project)
     other = str(make_project("other-checkpoints"))
@@ -218,6 +230,7 @@ def test_checkpoint_inventory(service, agent_project, make_project):
     )
     assert json.loads(cli.stdout) == result.model_dump(mode="json")
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         async with Client(create_server(service)) as client:
             response = await client.call_tool("list_checkpoints", {"project": root})

@@ -18,12 +18,14 @@ MAX_OUTPUT = 32_768
 MAX_LOG_BYTES = 16 * 1024 * 1024
 
 
+# Read tail in a single reusable operation.
 def read_tail(stream) -> tuple[str, bool]:
     size = stream.seek(0, os.SEEK_END)
     stream.seek(max(0, size - MAX_OUTPUT))
     return stream.read().decode("utf-8", errors="replace"), size > MAX_OUTPUT
 
 
+# Keep terminate behavior consistent across callers.
 def terminate(process: subprocess.Popen) -> None:
     if os.name == "nt":
         subprocess.run(
@@ -51,6 +53,7 @@ def terminate(process: subprocess.Popen) -> None:
     process.wait(timeout=10)
 
 
+# Validate task in a single reusable operation.
 def validate_task(project: Project, name: str) -> tuple[str, str]:
     inventory = list_tasks(project)
     detail = inspect_task(project, name)
@@ -70,6 +73,7 @@ def validate_task(project: Project, name: str) -> tuple[str, str]:
     return task.name, str(source)
 
 
+# Keep runner environment behavior consistent across callers.
 def runner_environment() -> dict[str, str]:
     # Do not accidentally use Dev MCP's active Python environment for the project.
     env = session_environment(dict(os.environ))
@@ -78,6 +82,7 @@ def runner_environment() -> dict[str, str]:
     return env
 
 
+# Keep execute behavior consistent across callers.
 def execute(
     project: Project,
     name: str,
@@ -169,6 +174,7 @@ def execute(
     return result
 
 
+# Best-effort redaction; output must still be treated as potentially sensitive.
 def redact(text: str) -> str:
     """Best-effort redaction; output must still be treated as potentially sensitive."""
     text = re.sub(r"(?i)(bearer\s+)[^\s,;]+", r"\1[redacted]", text)

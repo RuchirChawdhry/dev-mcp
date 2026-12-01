@@ -5,6 +5,7 @@ import re
 from .package_common import dep, hit, link, obj, partial, run
 
 
+# Keep brew package behavior consistent across callers.
 def brew_package(result):
     result.source = "brew (formulae, Linux and macOS)"
     if result.operation == "search":

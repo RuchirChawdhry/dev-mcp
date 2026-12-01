@@ -34,6 +34,7 @@ METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace", 
 
 
 class FastAPIAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None:
         if "fastapi" not in project.stacks:
             return None
@@ -50,11 +51,13 @@ class FastAPIAdapter:
         )
 
 
+# Keep keyword behavior consistent across callers.
 def keyword(call, name, default=None):
     node = next((item.value for item in call.keywords if item.arg == name), None)
     return literal(node) if node is not None else default
 
 
+# Keep declarations behavior consistent across callers.
 def declarations(trees):
     rows = {}
     for path, tree in trees.items():
@@ -90,6 +93,7 @@ def declarations(trees):
     return rows
 
 
+# Discover entrypoints in a single reusable operation.
 def discover_entrypoints(project: Project) -> EntrypointInventory:
     trees, warnings, truncated = python_trees(project)
     rows = list(declarations(trees).values())
@@ -101,6 +105,7 @@ def discover_entrypoints(project: Project) -> EntrypointInventory:
     )
 
 
+# Keep imported names behavior consistent across callers.
 def imported_names(tree, module, is_package):
     mapping = {}
     for node in tree.body:
@@ -120,6 +125,7 @@ def imported_names(tree, module, is_package):
     return mapping
 
 
+# Resolve name in a single reusable operation.
 def resolve_name(node, module, aliases, declared):
     if isinstance(node, ast.Name):
         return aliases.get(node.id, (module, node.id))
@@ -129,6 +135,7 @@ def resolve_name(node, module, aliases, declared):
     return None
 
 
+# Keep endpoint inventory behavior consistent across callers.
 def endpoint_inventory(project: Project) -> EndpointInventory:
     trees, warnings, truncated = python_trees(project)
     declared = declarations(trees)
@@ -174,6 +181,7 @@ def endpoint_inventory(project: Project) -> EndpointInventory:
                     if isinstance(verb, str):
                         endpoints.append((router, route, verb.upper(), path, module, node))
 
+    # Keep prefixes behavior consistent across callers.
     def prefixes(key, chain=()):
         if key in chain or len(chain) >= 16:
             return []
@@ -216,6 +224,7 @@ def endpoint_inventory(project: Project) -> EndpointInventory:
     return result
 
 
+# Load contract in a single reusable operation.
 def load_contract(project: Project):
     config = load_project(project.root)
     choices = (
@@ -238,6 +247,7 @@ def load_contract(project: Project):
     return None, {}
 
 
+# Inspect openapi in a single reusable operation.
 def inspect_openapi(project: Project) -> OpenAPIResult:
     source, contract = load_contract(project)
     result = OpenAPIResult(project_id=project.id, source=source)
@@ -288,6 +298,7 @@ def inspect_openapi(project: Project) -> OpenAPIResult:
     return result
 
 
+# Inspect endpoint in a single reusable operation.
 def inspect_endpoint(project: Project, method: str, path: str) -> EndpointDetail:
     inventory = endpoint_inventory(project)
     matches = [
@@ -334,6 +345,7 @@ def inspect_endpoint(project: Project, method: str, path: str) -> EndpointDetail
     return result
 
 
+# Keep endpoint consumers behavior consistent across callers.
 def endpoint_consumers(project: Project, path: str, limit: int = 50) -> UsageInventory:
     if not path.startswith("/") or len(path) > 500 or not 1 <= limit <= MAX_ITEMS:
         raise ValueError("Provide a literal endpoint path and limit 1–200")

@@ -60,7 +60,7 @@ uv build
 
 The benchmark suite measures synthetic discovery, context lookup, execution, indexing and retrieval, not agentic throughput yet. See [measured baselines](docs/performance.md).
 
-## Scope of v0.9
+## Scope of v1.0
 
 Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. Python, FastAPI, Svelte, SQLite and environment adapters add static framework inspection. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
 
@@ -85,3 +85,7 @@ For Linux user-session commands through Codex, see [MCP environment forwarding](
 ## Agent-first CLI installation
 
 Install the CLI once and run `dev-mcp install codex --json` or `dev-mcp install claude --json`. See [client installation](docs/client-installation.md) and the [approved 28-tool MCP inventory](docs/mcp-audit.md). Client administration does not require a running MCP server and does not add MCP tools. All remaining operations are CLI-only.
+
+## Continuous code intelligence
+
+See [background service](docs/background-service.md) for the central SQLite catalog, Go indexer, independent AST workers, automatic Git discovery and Linux user-service installation. The curated MCP surface stays at 28 tools. Service administration is CLI-only.

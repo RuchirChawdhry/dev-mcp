@@ -12,6 +12,7 @@ from .indexing import language_for, permitted, refresh
 from .models import Project
 
 
+# Keep watch index behavior consistent across callers.
 def watch_index(store: IndexStore, project: Project, seconds: int = 30) -> WatchResult:
     if not 1 <= seconds <= 300:
         raise ValueError("seconds must be 1–300")
@@ -22,6 +23,7 @@ def watch_index(store: IndexStore, project: Project, seconds: int = 30) -> Watch
     timer.daemon = True
     timer.start()
 
+    # Keep relevant behavior consistent across callers.
     def relevant(change, path):
         candidate = Path(path)
         try:

@@ -9,6 +9,7 @@ from .models import Project, TestRunner, TestRunnerInventory
 from .taskfiles import inspect_task
 
 
+# Discover runners in a single reusable operation.
 def discover_runners(project: Project) -> TestRunnerInventory:
     config = load_project(project.root)
     result = TestRunnerInventory(
@@ -68,6 +69,7 @@ def discover_runners(project: Project) -> TestRunnerInventory:
     return result
 
 
+# Keep focused args behavior consistent across callers.
 def focused_args(
     project: Project, inventory: TestRunnerInventory, files: list[str] | None, match: str | None
 ) -> list[str]:

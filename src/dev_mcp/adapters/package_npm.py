@@ -3,6 +3,7 @@ import shutil
 from .package_common import dep, hit, link, obj, run, unsupported, validate
 
 
+# Keep npm package behavior consistent across callers.
 def npm_package(result):
     manager = "npm" if shutil.which("npm") else "pnpm"
     result.source = manager

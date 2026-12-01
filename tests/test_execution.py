@@ -12,6 +12,7 @@ from ruamel.yaml import YAML
 from dev_mcp.service import DevelopmentService
 
 
+# Keep trusted projects behavior consistent across callers.
 @pytest.fixture
 def trusted_projects(service, make_project):
     roots = [make_project("first"), make_project("second")]
@@ -28,6 +29,7 @@ def trusted_projects(service, make_project):
     return roots
 
 
+# Keep fake task behavior consistent across callers.
 @pytest.fixture
 def fake_task(tmp_path, monkeypatch):
     if os.name == "nt":
@@ -52,6 +54,7 @@ def fake_task(tmp_path, monkeypatch):
     return script
 
 
+# Guard inspection and trust against regressions.
 def test_inspection_and_trust(service, make_project):
     root = make_project("untrusted")
     assert service.inspect_task(str(root), "check").task.name == "check"
@@ -59,6 +62,7 @@ def test_inspection_and_trust(service, make_project):
         service.run_task(str(root), "check")
 
 
+# Guard concurrent execution and history against regressions.
 def test_concurrent_execution_and_history(service, trusted_projects, fake_task):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(
@@ -78,6 +82,7 @@ def test_concurrent_execution_and_history(service, trusted_projects, fake_task):
     assert "[redacted]" in failed.stderr
 
 
+# Guard cancellation and timeout against regressions.
 def test_cancellation_and_timeout(service, trusted_projects, fake_task):
     first, second = map(str, trusted_projects)
     with ThreadPoolExecutor(max_workers=1) as pool:
@@ -98,6 +103,7 @@ def test_cancellation_and_timeout(service, trusted_projects, fake_task):
     assert service.run_task(first, "slow", timeout=1).state == "timed_out"
 
 
+# Guard focused tests and reports against regressions.
 def test_focused_tests_and_reports(service, trusted_projects, fake_task):
     root = trusted_projects[0]
     (root / ".dev-mcp.yml").write_text(
@@ -155,6 +161,7 @@ def test_focused_tests_and_reports(service, trusted_projects, fake_task):
     assert "freshness=stale" in service.context_summary(str(root)).summary
 
 
+# Guard real go task against regressions.
 @pytest.mark.skipif(not shutil.which("task"), reason="Go Task unavailable")
 def test_real_go_task(service, trusted_projects):
     root = trusted_projects[0]
@@ -165,6 +172,7 @@ def test_real_go_task(service, trusted_projects):
     assert failed.state == "failed"
 
 
+# Guard cli results against regressions.
 def test_cli_results(service, trusted_projects, fake_task):
     root = trusted_projects[0]
     result = subprocess.run(
@@ -176,16 +184,19 @@ def test_cli_results(service, trusted_projects, fake_task):
     assert json.loads(result.stdout)["state"] == "succeeded"
 
 
+# Guard execution baseline against regressions.
 def test_execution_baseline(benchmark, service, trusted_projects, fake_task):
     root = str(trusted_projects[0])
     result = benchmark.pedantic(service.run_task, args=(root, "check"), rounds=5, iterations=1)
     assert result.state == "succeeded"
 
 
+# Guard direct spawn baseline against regressions.
 def test_direct_spawn_baseline(benchmark, trusted_projects, fake_task):
     root = trusted_projects[0]
     command = [str(fake_task), "--taskfile", str(root / "Taskfile.yml"), "check"]
 
+    # Keep spawn behavior consistent across callers.
     def spawn():
         return subprocess.run(command, cwd=root, capture_output=True, check=True)
 
@@ -193,6 +204,7 @@ def test_direct_spawn_baseline(benchmark, trusted_projects, fake_task):
     assert result.returncode == 0
 
 
+# Guard run tasks batch against regressions.
 def test_run_tasks_batch(service, trusted_projects, fake_task, make_project):
     root = str(trusted_projects[0])
     with pytest.raises(ValueError, match="public"):

@@ -11,8 +11,10 @@ from dev_mcp.adapters import package_common, package_python, packages
 from dev_mcp.server import create_server
 
 
+# Keep pypi behavior consistent across callers.
 @pytest.fixture
 def pypi(monkeypatch):
+    # Keep metadata behavior consistent across callers.
     def metadata(name):
         assert name == "fastapi"
         return {
@@ -30,6 +32,7 @@ def pypi(monkeypatch):
     monkeypatch.setattr(package_python, "pypi_metadata", metadata)
 
 
+# Guard python published metadata against regressions.
 def test_python_published_metadata(service, pypi, make_project):
     root = make_project("packages")
     result = service.search_packages("fastapi", project=str(root))
@@ -44,6 +47,7 @@ def test_python_published_metadata(service, pypi, make_project):
     assert service.search_packages("html parser", "python").status == "unsupported"
 
 
+# Guard package search parsers against regressions.
 @pytest.mark.parametrize(
     ("ecosystem", "fixture", "expected"),
     [
@@ -81,6 +85,7 @@ def test_package_search_parsers(service, monkeypatch, ecosystem, fixture, expect
     assert expected in {row.name for row in result.packages}, result.model_dump_json()
 
 
+# Guard npm and brew metadata against regressions.
 def test_npm_and_brew_metadata(service, monkeypatch):
     npm = packages.HANDLERS["npm"]
     brew = packages.HANDLERS["brew"]
@@ -127,6 +132,7 @@ def test_npm_and_brew_metadata(service, monkeypatch):
     }
 
 
+# Guard local port manifest against regressions.
 def test_local_port_manifest(service, tmp_path, monkeypatch):
     directory = tmp_path / "ports" / "sqlite3"
     directory.mkdir(parents=True)
@@ -149,6 +155,7 @@ def test_local_port_manifest(service, tmp_path, monkeypatch):
     assert service.package_documentation("sqlite3", "vcpkg").links[0].url == "https://sqlite.org/"
 
 
+# Guard unavailable unsupported and validation against regressions.
 def test_unavailable_unsupported_and_validation(service, monkeypatch, make_project):
     monkeypatch.setattr(package_common, "executable_path", lambda name: None)
     assert service.search_packages("sqlite", "apt").status == "unavailable"
@@ -166,6 +173,7 @@ def test_unavailable_unsupported_and_validation(service, monkeypatch, make_proje
         service.search_packages("sqlite", project=str(root))
 
 
+# Guard real pkgconfig cli and mcp against regressions.
 @pytest.mark.skipif(not shutil.which("pkg-config"), reason="pkg-config not installed")
 def test_real_pkgconfig_cli_and_mcp(service, tmp_path, monkeypatch):
     # Real native subprocess, deterministic local fixture; no registry traffic.
@@ -209,6 +217,7 @@ def test_real_pkgconfig_cli_and_mcp(service, tmp_path, monkeypatch):
         == "https://example.org/docs"
     )
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         async with Client(create_server(service)) as client:
             response = await client.call_tool(
@@ -219,6 +228,7 @@ def test_real_pkgconfig_cli_and_mcp(service, tmp_path, monkeypatch):
     asyncio.run(verify())
 
 
+# Guard real apt cache against regressions.
 @pytest.mark.skipif(not shutil.which("apt-cache"), reason="apt-cache not installed")
 def test_real_apt_cache(service):
     result = service.search_packages("sqlite", "apt")

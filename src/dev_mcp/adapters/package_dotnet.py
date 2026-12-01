@@ -5,6 +5,7 @@ import re
 from .package_common import hit, link, obj, partial, run, unsupported
 
 
+# Keep dotnet package behavior consistent across callers.
 def dotnet_package(result):
     result.source = "dotnet package search (configured NuGet sources)"
     if result.operation == "dependencies":

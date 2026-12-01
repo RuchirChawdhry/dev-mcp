@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 (development)
+
+- Consolidate registry, code index, executions and checkpoint storage in a central SQLite database; migrate legacy indexes once.
+- Add modular Go Git catalog, durable digest-scoped worker queues, automatic discovery and CLI-managed Linux user service.
+- Add Python, PowerShell/PSScriptAnalyzer, JS/TS/Oxc/tsquery/ast-grep/Svelte, C/C++ Tree-sitter and trusted opt-in Knip analysis.
+- Store structural identifiers and use AST-aware reference search. Keep 28 MCP tools and the complete CLI.
+- Add intent comments and a comment-presence check, plus real worker acceptance tests.
+
 ## 0.9.0 (unreleased)
 
 - Document the agent-first shared core and audit all 71 MCP tools; implement the approved 28-tool MCP interface while retaining all prior CLI operations.

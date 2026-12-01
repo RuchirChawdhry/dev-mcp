@@ -13,10 +13,12 @@ from fastmcp import Client
 from dev_mcp.server import create_server
 
 
+# Keep adapter project behavior consistent across callers.
 @pytest.fixture
 def adapter_project(make_project):
     root = make_project("adapter-app")
 
+    # Keep write behavior consistent across callers.
     def write(path, content):
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -104,6 +106,7 @@ def adapter_project(make_project):
     return root
 
 
+# Guard static framework inspection against regressions.
 def test_static_framework_inspection(service, adapter_project):
     root = str(adapter_project)
     adapters = service.list_adapters(root)
@@ -145,6 +148,7 @@ def test_static_framework_inspection(service, adapter_project):
     assert pages.pages[0].source == "frontend/src/pages/Items.svelte"
 
 
+# Guard sqlite read only and path isolation against regressions.
 def test_sqlite_read_only_and_path_isolation(service, adapter_project, tmp_path):
     root = str(adapter_project)
     path = adapter_project / "data/app.sqlite3"
@@ -170,6 +174,7 @@ def test_sqlite_read_only_and_path_isolation(service, adapter_project, tmp_path)
     assert not (adapter_project / "absent.sqlite3").exists()
 
 
+# Guard dependency metadata and service status against regressions.
 def test_dependency_metadata_and_service_status(service, adapter_project):
     root = adapter_project
     (root / "uv.lock").write_text(
@@ -204,6 +209,7 @@ def test_dependency_metadata_and_service_status(service, adapter_project):
         assert service.service_status(str(root)).services[0].reachable is None
 
 
+# Guard adapter concurrent isolation against regressions.
 def test_adapter_concurrent_isolation(service, adapter_project, make_project):
     other = make_project("other-adapter")
     (other / "main.py").write_text(
@@ -218,6 +224,7 @@ def test_adapter_concurrent_isolation(service, adapter_project, make_project):
     assert service.inspect_openapi(str(other)).comparison == "unavailable"
 
 
+# Guard adapter cli mcp parity against regressions.
 def test_adapter_cli_mcp_parity(service, adapter_project):
     root = str(adapter_project)
     process = subprocess.run(
@@ -230,6 +237,7 @@ def test_adapter_cli_mcp_parity(service, adapter_project):
     expected = json.loads(process.stdout)
     assert expected["endpoints"][0]["handler"] == "get_item"
 
+    # Keep asynchronous verification within its transport lifetime.
     async def verify():
         async with Client(create_server(service)) as client:
             result = await client.call_tool("list_api_endpoints", {"project": root})

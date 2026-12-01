@@ -31,6 +31,7 @@ FORWARD = (
 ENTRY_NAMES = {"dev-mcp", "dev-mcp.exe"}
 
 
+# Keep client config behavior consistent across callers.
 def client_config(client: AgentClient, override: str | None = None) -> Path:
     if client not in {"codex", "claude"}:
         raise ValueError("Unsupported client")
@@ -49,6 +50,7 @@ def client_config(client: AgentClient, override: str | None = None) -> Path:
     )
 
 
+# Keep installed executable behavior consistent across callers.
 def installed_executable() -> str:
     invoked = Path(sys.argv[0])
     if invoked.name.lower() in ENTRY_NAMES and invoked.is_file():
@@ -60,6 +62,7 @@ def installed_executable() -> str:
     raise ValueError("Install dev-mcp as a CLI tool and ensure dev-mcp is on PATH")
 
 
+# Read raw in a single reusable operation.
 def read_raw(path: Path) -> tuple[bytes | None, int]:
     try:
         info = path.lstat()
@@ -78,6 +81,7 @@ def read_raw(path: Path) -> tuple[bytes | None, int]:
     return raw, stat.S_IMODE(info.st_mode)
 
 
+# Keep unique object behavior consistent across callers.
 def unique_object(pairs):
     value = {}
     for key, item in pairs:
@@ -87,6 +91,7 @@ def unique_object(pairs):
     return value
 
 
+# Load config in a single reusable operation.
 def load_config(client: AgentClient, raw: bytes | None):
     try:
         if client == "codex":
@@ -104,10 +109,12 @@ def load_config(client: AgentClient, raw: bytes | None):
         raise ValueError("Invalid client configuration; no files changed") from None
 
 
+# Keep server key behavior consistent across callers.
 def server_key(client: AgentClient) -> str:
     return "mcp_servers" if client == "codex" else "mcpServers"
 
 
+# Keep registration behavior consistent across callers.
 def registration(client: AgentClient, document):
     key = server_key(client)
     servers = document.get(key, {})
@@ -119,6 +126,7 @@ def registration(client: AgentClient, document):
     return value
 
 
+# Check dev mcp before using the result.
 def is_dev_mcp(entry) -> bool:
     if entry is None:
         return False
@@ -132,6 +140,7 @@ def is_dev_mcp(entry) -> bool:
     )
 
 
+# Keep forwarding names behavior consistent across callers.
 def forwarding_names(client: AgentClient, entry) -> list[str]:
     if not entry:
         return []
@@ -153,6 +162,7 @@ def forwarding_names(client: AgentClient, entry) -> list[str]:
     return sorted(values)
 
 
+# Update entry in a single reusable operation.
 def update_entry(client: AgentClient, entry, executable: str) -> None:
     entry["command"] = executable
     entry["args"] = ["serve"]
@@ -175,6 +185,7 @@ def update_entry(client: AgentClient, entry, executable: str) -> None:
             env.setdefault(name, "$" + "{" + name + ":-}")
 
 
+# Write config in a single reusable operation.
 def write_config(path: Path, original: bytes | None, mode: int, content: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = None
@@ -195,6 +206,7 @@ def write_config(path: Path, original: bytes | None, mode: int, content: bytes) 
             temp.unlink(missing_ok=True)
 
 
+# Inspect client in a single reusable operation.
 def inspect_client(client: AgentClient, override: str | None = None) -> ClientRegistration:
     path = client_config(client, override)
     raw, _ = read_raw(path)
@@ -221,6 +233,7 @@ def inspect_client(client: AgentClient, override: str | None = None) -> ClientRe
     return result
 
 
+# Keep configure client behavior consistent across callers.
 def configure_client(
     client: AgentClient, override: str | None = None, dry_run: bool = False, remove: bool = False
 ) -> ClientRegistration:

@@ -83,12 +83,14 @@ class Candidate:
     language: str
 
 
+# Keep language for behavior consistent across callers.
 def language_for(path: Path) -> str | None:
     if path.name == "CMakeLists.txt":
         return "cmake"
     return LANGUAGES.get(path.suffix.lower())
 
 
+# Keep permitted behavior consistent across callers.
 def permitted(relative: str, excludes: list[str]) -> bool:
     parts = Path(relative).parts
     if not parts or any(part.startswith(".") or part.lower() in SKIP_DIRS for part in parts):
@@ -108,6 +110,7 @@ def permitted(relative: str, excludes: list[str]) -> bool:
     return not any(fnmatch.fnmatchcase(relative, pattern) for pattern in excludes)
 
 
+# Keep git paths behavior consistent across callers.
 def git_paths(project: Project) -> list[str] | None:
     if project.git is None or project.git.root != project.root:
         return None
@@ -136,6 +139,7 @@ def git_paths(project: Project) -> list[str] | None:
     return sorted(set(os.fsdecode(value) for value in result.stdout.split(b"\0") if value))
 
 
+# Keep scan behavior consistent across callers.
 def scan(project: Project) -> tuple[dict[str, Candidate], bool, int, list[str]]:
     root = project.root
     excludes = load_project(root).index_exclude
@@ -151,9 +155,11 @@ def scan(project: Project) -> tuple[dict[str, Candidate], bool, int, list[str]]:
         warnings.append("Git inventory unavailable; using conservative directory scan")
         complete = False
 
+    # Keep walk paths behavior consistent across callers.
     def walk_paths():
         nonlocal complete
 
+        # Keep failed behavior consistent across callers.
         def failed(exc):
             nonlocal complete
             complete = False
@@ -204,6 +210,7 @@ def scan(project: Project) -> tuple[dict[str, Candidate], bool, int, list[str]]:
     return candidates, complete, skipped, warnings
 
 
+# Read source in a single reusable operation.
 def read_source(project: Project, candidate: Candidate) -> tuple[str, str]:
     path = project.root / candidate.path
     if path.resolve() != path:
@@ -223,9 +230,13 @@ def read_source(project: Project, candidate: Candidate) -> tuple[str, str]:
     return raw.decode("utf-8-sig"), hashlib.sha256(raw).hexdigest()
 
 
+# Keep replace content behavior consistent across callers.
 def replace_content(db, file_id: int, text: str, path: str, language: str) -> None:
     db.execute("DELETE FROM chunks WHERE file_id=?", (file_id,))
     db.execute("DELETE FROM symbols WHERE file_id=?", (file_id,))
+    db.execute("DELETE FROM ast_refs WHERE file_id=?", (file_id,))
+    db.execute("DELETE FROM analysis_details WHERE file_id=?", (file_id,))
+    db.execute("DELETE FROM analysis_jobs WHERE file_id=?", (file_id,))
     db.executemany(
         "INSERT INTO symbols(file_id,name,qualified_name,kind,line,end_line,method) VALUES(?,?,?,?,?,?,?)",
         [
@@ -241,6 +252,7 @@ def replace_content(db, file_id: int, text: str, path: str, language: str) -> No
         )
 
 
+# Keep stats from db behavior consistent across callers.
 def stats_from_db(db, project_id: str) -> IndexStats:
     meta = db.execute("SELECT * FROM indexed_projects WHERE project_id=?", (project_id,)).fetchone()
     if meta is None:
@@ -270,6 +282,7 @@ def stats_from_db(db, project_id: str) -> IndexStats:
     )
 
 
+# Keep refresh behavior consistent across callers.
 def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRefresh:
     started = time.monotonic()
     with store.connect(write=True) as db:
@@ -357,6 +370,7 @@ def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRe
     return result
 
 
+# Keep index stats behavior consistent across callers.
 def index_stats(store: IndexStore, project: Project, live: bool = True) -> IndexStats:
     with store.connect() as db:
         result = stats_from_db(db, project.id)
@@ -387,6 +401,7 @@ def index_stats(store: IndexStore, project: Project, live: bool = True) -> Index
     return result
 
 
+# Remove indexed source and symbols for one project, not its registry record.
 def clear_index(store: IndexStore, project: Project) -> IndexStats:
     """Remove indexed source and symbols for one project, not its registry record."""
     with store.connect(write=True) as db:

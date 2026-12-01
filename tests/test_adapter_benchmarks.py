@@ -1,3 +1,4 @@
+# Guard fastapi inspection baseline against regressions.
 def test_fastapi_inspection_baseline(benchmark, service, make_project):
     root = make_project("fastapi-bench")
     (root / "api.py").write_text(
@@ -9,6 +10,7 @@ def test_fastapi_inspection_baseline(benchmark, service, make_project):
     assert len(result.endpoints) == 100
 
 
+# Guard svelte inspection baseline against regressions.
 def test_svelte_inspection_baseline(benchmark, service, make_project):
     root = make_project("svelte-bench")
     frontend = root / "frontend/src/components"

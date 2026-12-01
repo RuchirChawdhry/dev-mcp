@@ -8,6 +8,7 @@ from .client_config import FORWARD, inspect_client
 from .client_models import ClientProbe
 
 
+# Keep verify client behavior consistent across callers.
 def verify_client(client: AgentClient, override: str | None = None) -> ClientProbe:
     configured = inspect_client(client, override)
     if not configured.configured or configured.executable is None:
@@ -15,6 +16,7 @@ def verify_client(client: AgentClient, override: str | None = None) -> ClientPro
             client=client, connected=False, detail="Install this client registration first"
         )
 
+    # Keep probe behavior consistent across callers.
     async def probe():
         from fastmcp import Client
         from fastmcp.client.transports import StdioTransport

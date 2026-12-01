@@ -5,6 +5,7 @@ import re
 from .package_common import dep, hit, link, obj, partial, run
 
 
+# Keep scoop package behavior consistent across callers.
 def scoop_package(result):
     result.source = "scoop (configured buckets)"
     if result.operation == "search":

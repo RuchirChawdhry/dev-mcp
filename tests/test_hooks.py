@@ -9,10 +9,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Guard ruff precommit fixes and blocks against regressions.
 @pytest.mark.skipif(
     not shutil.which("git") or not shutil.which("uv"), reason="Git or uv unavailable"
 )
 def test_ruff_precommit_fixes_and_blocks(tmp_path):
+    # Keep git behavior consistent across callers.
     def git(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
 
@@ -22,6 +24,7 @@ def test_ruff_precommit_fixes_and_blocks(tmp_path):
     env = dict(os.environ, UV_PROJECT=str(ROOT), UV_NO_SYNC="1")
     env["PRE_COMMIT_HOME"] = str(tmp_path / ".hook-cache")
 
+    # Keep hook behavior consistent across callers.
     def hook():
         return subprocess.run(
             [sys.executable, "-m", "pre_commit", "run", "ruff-fix", "--files", "sample.py"],

@@ -11,6 +11,7 @@ from packaging.requirements import InvalidRequirement, Requirement
 from .package_common import MAX_OUTPUT, dep, hit, link, partial, unsupported
 
 
+# Keep pypi metadata behavior consistent across callers.
 def pypi_metadata(name: str):
     # Fixed official origin; never follow package-supplied URLs.
     with urlopen("https://pypi.org/pypi/" + quote(name, safe="") + "/json", timeout=12) as response:
@@ -20,6 +21,7 @@ def pypi_metadata(name: str):
     return json.loads(data)["info"]
 
 
+# Keep python package behavior consistent across callers.
 def python_package(result):
     result.source = "PyPI JSON API (published latest release)"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", result.query):

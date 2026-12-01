@@ -27,12 +27,14 @@ HOST = re.compile(r"[A-Za-z0-9.-]+")
 MAX_ACCOUNT_REPOS = 100
 
 
+# Check slug before using the result.
 def valid_slug(value: str) -> bool:
     return bool(SLUG.fullmatch(value)) and all(
         part not in {".", ".."} and not part.startswith("-") for part in value.split("/")
     )
 
 
+# Keep target behavior consistent across callers.
 def target(project: Project) -> ForgeTarget:
     if project.git is None:
         raise ValueError("Project has no Git repository")
@@ -89,6 +91,7 @@ def target(project: Project) -> ForgeTarget:
 
 
 class ForgeAdapter:
+    # Keep capability behavior consistent across callers.
     def capability(self, project: Project) -> AdapterCapability | None:
         try:
             forge = target(project)
@@ -101,6 +104,7 @@ class ForgeAdapter:
         )
 
 
+# Keep cli json behavior consistent across callers.
 def cli_json(project: Project, forge: ForgeTarget, endpoint: str):
     name = "gh" if forge.provider == "github" else "tea"
     executable = shutil.which(name)
@@ -136,6 +140,7 @@ def cli_json(project: Project, forge: ForgeTarget, endpoint: str):
         raise ValueError(f"{name} did not return valid JSON") from None
 
 
+# Keep run rows behavior consistent across callers.
 def run_rows(payload, repo: str | None) -> list[ActionRun]:
     if not isinstance(payload, dict) or not isinstance(payload.get("workflow_runs"), list):
         raise ValueError("Unexpected workflow run response")
@@ -174,6 +179,7 @@ def run_rows(payload, repo: str | None) -> list[ActionRun]:
     return result
 
 
+# Keep repo runs behavior consistent across callers.
 def repo_runs(
     project: Project, forge: ForgeTarget, repo: str, limit: int, failed: bool
 ) -> list[ActionRun]:
@@ -184,6 +190,7 @@ def repo_runs(
     return run_rows(cli_json(project, forge, endpoint), repo)
 
 
+# Keep action runs behavior consistent across callers.
 def action_runs(
     project: Project, scope: RunScope = "repo", limit: RunLimit = 5, failed: bool = False
 ) -> ActionRuns:
@@ -241,6 +248,7 @@ def action_runs(
     return result
 
 
+# List issues in a single reusable operation.
 def list_issues(project: Project, state: IssueState = "open", limit: int = 10) -> Issues:
     if state not in {"open", "closed", "all"} or not 1 <= limit <= 20:
         raise ValueError("Invalid issue state or limit (1–20)")
@@ -277,6 +285,7 @@ def list_issues(project: Project, state: IssueState = "open", limit: int = 10) -
     return result
 
 
+# Keep issue row behavior consistent across callers.
 def issue_row(row) -> Issue:
     labels = [
         item.get("name", "") if isinstance(item, dict) else str(item)
