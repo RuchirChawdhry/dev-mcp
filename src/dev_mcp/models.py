@@ -30,6 +30,7 @@ class ProjectConfig(Model):
     index_exclude: list[str] = Field(default_factory=list)
     openapi_path: str | None = None
     generated_types_path: str | None = None
+    database_paths: list[str] = Field(default_factory=list)
 
 
 class GitIdentity(Model):

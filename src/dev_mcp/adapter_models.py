@@ -134,3 +134,13 @@ class Page(Model):
 
 class PageInventory(AdapterResult):
     pages: list[Page] = Field(default_factory=list)
+
+
+class DatabaseLocation(Model):
+    path: str
+    source: str
+    exists: bool
+
+
+class DatabaseInventory(AdapterResult):
+    databases: list[DatabaseLocation] = Field(default_factory=list)
