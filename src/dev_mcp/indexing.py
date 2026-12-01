@@ -199,8 +199,11 @@ def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRe
                 continue
             try:
                 text, digest = read_source(project, candidate)
-            except (UnicodeError, OSError, ValueError):
+            except (UnicodeError, OSError, ValueError) as exc:
                 skipped += 1
+                if not isinstance(exc, UnicodeError):
+                    complete = False
+                    warnings.append(f"Skipped unreadable or changing source: {relative}")
                 # Never retain content for an unreadable or changed candidate.
                 if old:
                     db.execute("DELETE FROM files WHERE id=?", (old["id"],))
@@ -238,3 +241,36 @@ def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRe
         result.stats = stats_from_db(db, project.id)
     result.duration_ms = round((time.monotonic() - started) * 1000, 3)
     return result
+
+
+def index_stats(store: IndexStore, project: Project, live: bool = True) -> IndexStats:
+    with store.connect() as db:
+        result = stats_from_db(db, project.id)
+        if result.indexed_at is None:
+            return result
+        previous = {row["path"]: (row["mtime_ns"], row["size"]) for row in db.execute(
+            "SELECT path,mtime_ns,size FROM files WHERE project_id=?", (project.id,))}
+    if not live:
+        result.freshness = "unknown"
+        return result
+    candidates, complete, skipped, warnings = scan(project)
+    current = {path: (candidate.mtime_ns, candidate.size) for path, candidate in candidates.items()}
+    result.changed = sum(previous.get(path) != signature for path, signature in current.items())
+    result.removed = len(previous.keys() - current.keys())
+    result.skipped = max(result.skipped, skipped)
+    result.complete = result.complete and complete
+    result.warnings = sorted(set(result.warnings + warnings))
+    if not result.complete:
+        result.freshness = "unknown"
+    elif result.changed or result.removed:
+        result.freshness = "stale"
+    else:
+        result.freshness = "fresh"
+    return result
+
+
+def clear_index(store: IndexStore, project: Project) -> IndexStats:
+    """Remove indexed source and symbols for one project, not its registry record."""
+    with store.connect(write=True) as db:
+        db.execute("DELETE FROM indexed_projects WHERE project_id=?", (project.id,))
+    return IndexStats(project_id=project.id)
