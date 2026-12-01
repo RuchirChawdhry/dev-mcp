@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Event, Thread
 
 from platformdirs import user_data_path
+from watchfiles import watch
 
 from . import knip_worker
 from .config import load_global, load_project, resolve_config_path
@@ -86,22 +87,36 @@ def git_roots(roots, limit=200, depth=12):
                     return
 
 
-# Apply configured roots, with home-directory Git discovery enabled by default.
-def catalog_projects(service, roots=None):
+# Resolve the watched workspace boundary once per supervisor startup.
+def workspace_roots(service, roots=None):
     config = load_global(service.configuration)
     if roots is None:
         roots = [resolve_config_path(p, service.configuration) for p in config.workspaces] or [
             Path.home()
         ]
+    return list(dict.fromkeys(Path(root).expanduser().resolve() for root in roots))
+
+
+# Apply configured roots, with home-directory Git discovery enabled by default.
+def catalog_projects(service, roots=None):
+    config = load_global(service.configuration)
+    roots = workspace_roots(service, roots)
     projects = []
     for root in git_roots(roots, config.max_projects):
         try:
             project = inspect_project(root)
             if project.git is None or project.git.root != root:
                 continue
-            excludes = load_project(root).index_exclude
+            settings = load_project(root)
             service.registry.register(project)
-            projects.append({"ID": project.id, "Root": str(root), "Exclude": excludes})
+            projects.append(
+                {
+                    "ID": project.id,
+                    "Root": str(root),
+                    "Exclude": settings.index_exclude,
+                    "Knip": settings.index_knip,
+                }
+            )
         except (OSError, ValueError, RecursionError) as exc:
             print(f"Skip project {root}: {type(exc).__name__}", file=sys.stderr)
     return projects
@@ -139,7 +154,13 @@ def status(service):
 
 # Dispatch a catalog cycle to the Go process using structured arguments.
 def catalog_once(service, binary, roots=None):
-    projects = catalog_projects(service, roots)
+    return dispatch_catalog(service, binary, catalog_projects(service, roots))
+
+
+# Submit only the selected projects or notified paths to the Go indexer.
+def dispatch_catalog(service, binary, projects):
+    if not projects:
+        return True
     heartbeat(service, "cataloguing")
     result = subprocess.run(
         [binary, "--db", str(service.index.path)],
@@ -152,9 +173,97 @@ def catalog_once(service, binary, roots=None):
     if result.stdout:
         print(result.stdout, end="", file=sys.stderr)
     if result.returncode == 0:
-        knip_worker.enqueue(service, projects)
+        knip_worker.enqueue(service, [item for item in projects if item.get("Knip")])
     heartbeat(service, "ready" if result.returncode == 0 else "catalog incomplete")
     return result.returncode == 0
+
+
+# Distinguish checkout and exclusion changes from routine source edits.
+def policy_change(relative):
+    parts = relative.parts
+    if ".git" in parts:
+        tail = parts[parts.index(".git") + 1 :]
+        return tail in {(), ("index",), ("HEAD",), ("info", "exclude"), ("config",)}
+    return relative.name in {".gitignore", ".dev-mcp.yml"}
+
+
+# Avoid discovery inside hidden, generated or symlinked directories.
+def discovery_path(path, roots):
+    for root in roots:
+        if path.is_relative_to(root):
+            relative = path.relative_to(root)
+            return not any(
+                part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts
+            ) and path.resolve() == path
+    return False
+
+
+# Use the saved catalog to recognize deleted directory subtrees.
+def has_descendants(service, project_id, relative):
+    prefix = relative.as_posix() + "/"
+    with service.index.connect() as db:
+        return db.execute(
+            "SELECT 1 FROM files WHERE project_id=? AND substr(path,1,?)=? LIMIT 1",
+            (project_id, len(prefix), prefix),
+        ).fetchone() is not None
+
+
+# Route notifications to the nearest Git root, refreshing policy only on reconciliation.
+def changed_projects(service, roots, projects, changes):
+    grouped = {}
+    reconcile = set()
+    for change, raw in changes:
+        path = Path(raw)
+        if change == 1 and path.is_dir() and discovery_path(path, roots):
+            for item in catalog_projects(service, [path]):
+                root = Path(item["Root"])
+                if root not in projects:
+                    projects[root] = item
+                    reconcile.add(root)
+        if path.name == ".git" and path.exists() and discovery_path(path.parent, roots):
+            root = path.parent
+            if root not in projects:
+                for item in catalog_projects(service, [root]):
+                    discovered = Path(item["Root"])
+                    if discovered not in projects:
+                        projects[discovered] = item
+                        reconcile.add(discovered)
+        for root in (path, *path.parents):
+            if root not in projects:
+                continue
+            relative = path.relative_to(root)
+            if policy_change(relative):
+                reconcile.add(root)
+            elif any(
+                part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts
+            ):
+                pass
+            elif path.is_dir() or (change == 3 and has_descendants(
+                service, projects[root]["ID"], relative
+            )):
+                reconcile.add(root)
+            elif relative.parts:
+                grouped.setdefault(root, set()).add(relative.as_posix())
+            break
+    for root in list(projects):
+        if not (root / ".git").exists():
+            with service.index.connect(write=True) as db:
+                db.execute(
+                    "DELETE FROM indexed_projects WHERE project_id=?", (projects[root]["ID"],)
+                )
+            del projects[root]
+    output = []
+    for root in reconcile | grouped.keys():
+        if root not in projects:
+            continue
+        item = projects[root]
+        if root in reconcile:
+            settings = load_project(root)
+            item.update(Exclude=settings.index_exclude, Knip=settings.index_knip)
+            output.append(item)
+        else:
+            output.append({**item, "Paths": sorted(grouped[root])})
+    return output
 
 
 # Supervise independent language processes and restart exited workers.
@@ -211,18 +320,46 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
     thread = Thread(target=pulse, daemon=True)
     thread.start()
     try:
-        while not stop.is_set():
-            ok = catalog_once(service, binary, roots)
+        # Start workers once and restart only exited children.
+        def supervise():
             for language in (*LANGUAGES, "knip"):
                 child = workers.get(language)
                 if child is None or child.poll() is not None:
                     workers[language] = start_worker(service, language, js_worker, once)
-            if once:
-                failed = [child.wait(timeout=600) for child in workers.values()]
-                if not ok or any(failed):
-                    raise RuntimeError("One or more catalog/worker processes failed")
-                break
-            stop.wait(interval)
+
+        if once:
+            ok = catalog_once(service, binary, roots)
+            supervise()
+            failed = [child.wait(timeout=600) for child in workers.values()]
+            if not ok or any(failed):
+                raise RuntimeError("One or more catalog/worker processes failed")
+        else:
+            roots = [root for root in workspace_roots(service, roots) if root.is_dir()]
+            if not roots:
+                raise ValueError("No existing workspace roots to watch")
+            projects = None
+            # Timeout wakes supervise workers only; it never triggers a routine inventory.
+            for changes in watch(
+                *roots,
+                stop_event=stop,
+                watch_filter=None,
+                debounce=300,
+                rust_timeout=interval * 1000,
+                yield_on_timeout=True,
+                raise_interrupt=False,
+            ):
+                if projects is None:
+                    projects = {
+                        Path(item["Root"]): item for item in catalog_projects(service, roots)
+                    }
+                    ok = dispatch_catalog(service, binary, list(projects.values()))
+                else:
+                    pending = changed_projects(service, roots, projects, changes)
+                    ok = dispatch_catalog(service, binary, pending)
+                if not ok:
+                    # An interrupted batch is incomplete and must be reconciled on recovery.
+                    projects = None
+                supervise()
     finally:
         stop.set()
         thread.join(timeout=35)
