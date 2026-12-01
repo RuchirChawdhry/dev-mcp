@@ -18,7 +18,7 @@ from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateVersion, VersionInventory
+from ..copier_models import AnswerInventory, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateDocs, TemplateDocument, TemplateVersion, VersionInventory
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -558,4 +558,34 @@ def feature_dependencies(project: Project, template: str | None = None, ref: str
             cursor = block.end()
         inspect_segment(content[cursor:], cursor)
     result.warnings.append("Lexical dependency candidates from simple Jinja guards; not rendered dependency sets or lock resolution.")
+    return result
+
+
+def template_docs(project: Project, template: str | None = None, ref: str | None = None) -> TemplateDocs:
+    result = TemplateDocs(project_id=project.id)
+    snapshots = [("project", Snapshot(project.root))]
+    if template_root(project, template):
+        try:
+            snapshots.append(("template", snapshot(project, template, ref)))
+        except ValueError as exc:
+            result.warnings.append(str(exc))
+    for scope, snap in snapshots:
+        files, truncated = file_inventory(snap)
+        result.truncated |= truncated
+        for path in files:
+            name = PurePosixPath(path).name.lower()
+            if name in {"agents.md", "claude.md", "agents.md.jinja", "claude.md.jinja"}:
+                kind = "instructions"
+            elif name in {"readme.md", "llms.txt", "llms-full.txt", "readme.md.jinja", "llms.txt.jinja"} or (
+                "docs" in PurePosixPath(path).parts and name.endswith((".md", ".md.jinja"))
+            ):
+                kind = "documentation"
+            else:
+                continue
+            if len(result.documents) >= 100:
+                result.truncated = True
+                break
+            result.documents.append(TemplateDocument(scope=scope, path=path, kind=kind))
+    for path in ("generating/", "configuring/", "updating/"):
+        result.documents.append(TemplateDocument(scope="reference", path=DOCS + path, kind="reference"))
     return result

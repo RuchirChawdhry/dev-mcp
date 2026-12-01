@@ -90,3 +90,13 @@ class FeatureDependency(Model):
 
 class FeatureDependencies(AdapterResult):
     dependencies: list[FeatureDependency] = Field(default_factory=list)
+
+
+class TemplateDocument(Model):
+    scope: Literal["project", "template", "reference"]
+    path: str
+    kind: Literal["instructions", "documentation", "reference"]
+
+
+class TemplateDocs(AdapterResult):
+    documents: list[TemplateDocument] = Field(default_factory=list)
