@@ -202,7 +202,7 @@ def list_issues(project: Project, state: IssueState = "open", limit: int = 10) -
         result.warnings.append("Issue scan capped at three pages.")
     else:
         rows = cli_json(project, forge,
-            f"repos/{forge.repository}/issues?state={state}&type=issues&sort=updated&limit={limit}")
+            f"repos/{forge.repository}/issues?state={state}&type=issues&limit={limit}")
         if not isinstance(rows, list):
             raise ValueError("Unexpected issue response")
         result.issues = [issue_row(row) for row in rows if not row.get("pull_request")][:limit]
