@@ -1,0 +1,85 @@
+"""Source symbols: Python AST and labeled, best-effort lexical declarations."""
+
+import ast
+import re
+
+from .index_models import Symbol
+
+IDENTIFIER = r"[A-Za-z_$][\w$]*"
+FUNCTIONS = {
+    "javascript": (rf"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+({IDENTIFIER})\s*\(",
+                   rf"^\s*(?:export\s+)?(?:const|let|var)\s+({IDENTIFIER})\s*(?::[^=]+)?=\s*(?:async\s+)?(?:\([^)]*\)|{IDENTIFIER})\s*=>"),
+    "typescript": (rf"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+({IDENTIFIER})\s*[<(]",
+                   rf"^\s*(?:export\s+)?(?:const|let|var)\s+({IDENTIFIER})\s*(?::[^=]+)?=\s*(?:async\s+)?(?:\([^)]*\)|{IDENTIFIER})\s*=>"),
+    "kotlin": (rf"^\s*(?:(?:public|private|internal|suspend|override|inline|open)\s+)*fun\s+({IDENTIFIER})\s*\(",),
+    "rust": (rf"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+({IDENTIFIER})\s*[<(]",),
+    "go": (rf"^\s*func\s+(?:\([^)]*\)\s*)?({IDENTIFIER})\s*[[(]",),
+    "lua": (rf"^\s*(?:local\s+)?function\s+({IDENTIFIER})\s*\(",),
+    "powershell": (rf"^\s*function\s+({IDENTIFIER}(?:-[\w]+)*)\s*[{(]",),
+    "c": (rf"^\s*(?:[\w:*&]+\s+)+({IDENTIFIER})\s*\([^;]*\)\s*\{{",),
+    "cpp": (rf"^\s*(?:[\w:*&<>]+\s+)+({IDENTIFIER})\s*\([^;]*\)\s*(?:const\s*)?\{{",),
+}
+CLASS = re.compile(rf"^\s*(?:(?:export|default|public|private|internal|abstract|open|final|data|sealed|static|partial)\s+)*class\s+({IDENTIFIER})\b")
+MAX_SYMBOLS = 2000
+
+
+def python_symbols(text: str) -> list[Symbol]:
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return []
+    symbols = []
+
+    class Visitor(ast.NodeVisitor):
+        def __init__(self):
+            self.scope = []
+
+        def definition(self, node, kind):
+            if len(symbols) >= MAX_SYMBOLS:
+                return
+            qualified = ".".join([*self.scope, node.name])
+            symbols.append(Symbol(name=node.name, qualified_name=qualified, kind=kind,
+                                  line=node.lineno, end_line=node.end_lineno or node.lineno,
+                                  method="ast"))
+            self.scope.append(node.name)
+            self.generic_visit(node)
+            self.scope.pop()
+
+        def visit_FunctionDef(self, node):
+            self.definition(node, "function")
+
+        visit_AsyncFunctionDef = visit_FunctionDef
+
+        def visit_ClassDef(self, node):
+            self.definition(node, "class")
+
+    try:
+        Visitor().visit(tree)
+    except RecursionError:
+        pass
+    return symbols
+
+
+def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
+    if language == "python":
+        return python_symbols(text)
+    result = []
+    patterns = FUNCTIONS.get(language, ())
+    if language in {"svelte", "vue"}:
+        patterns = FUNCTIONS["typescript"]
+    for line, raw in enumerate(text.splitlines(), 1):
+        if len(result) >= MAX_SYMBOLS:
+            break
+        match = CLASS.match(raw) if language in {"javascript", "typescript", "cpp", "csharp", "java", "kotlin", "svelte", "vue"} else None
+        kind = "class"
+        if not match:
+            kind = "function"
+            for pattern in patterns:
+                match = re.match(pattern, raw)
+                if match:
+                    break
+        if match:
+            name = match.group(1)
+            result.append(Symbol(name=name, qualified_name=name, kind=kind, line=line, end_line=line,
+                                 method="heuristic"))
+    return result

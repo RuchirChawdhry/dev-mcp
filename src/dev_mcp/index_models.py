@@ -52,3 +52,12 @@ class CodeSearch(Model):
     hits: list[CodeHit] = Field(default_factory=list)
     truncated: bool = False
     warnings: list[str] = Field(default_factory=list)
+
+
+class Symbol(Model):
+    name: str
+    qualified_name: str
+    kind: Literal["function", "class", "type", "interface", "component", "test"]
+    line: int
+    end_line: int
+    method: Literal["ast", "heuristic"]

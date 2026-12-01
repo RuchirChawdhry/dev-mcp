@@ -15,6 +15,7 @@ from .config import load_project
 from .index_models import IndexRefresh, IndexStats
 from .index_store import IndexStore
 from .models import Project
+from .symbols import extract_symbols
 
 LANGUAGES = {
     ".py": "python", ".pyi": "python", ".js": "javascript", ".jsx": "javascript",
@@ -160,6 +161,10 @@ def read_source(project: Project, candidate: Candidate) -> tuple[str, str]:
 
 def replace_content(db, file_id: int, text: str, path: str, language: str) -> None:
     db.execute("DELETE FROM chunks WHERE file_id=?", (file_id,))
+    db.execute("DELETE FROM symbols WHERE file_id=?", (file_id,))
+    db.executemany("INSERT INTO symbols(file_id,name,qualified_name,kind,line,end_line,method) VALUES(?,?,?,?,?,?,?)",
+                   [(file_id, s.name, s.qualified_name, s.kind, s.line, s.end_line, s.method)
+                    for s in extract_symbols(text, path, language)])
     lines = text.splitlines()
     for offset in range(0, len(lines), CHUNK_LINES):
         db.execute("INSERT INTO chunks(file_id,line,text) VALUES(?,?,?)",
