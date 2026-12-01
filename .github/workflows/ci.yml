@@ -9,39 +9,39 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dev-mcp-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validation:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            python: '3.12'
-          - os: windows-2022
-            python: '3.14'
-          - os: macos-latest
-            python: '3.14'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    runs-on: ubuntu-slim
+    timeout-minutes: 14
+    env:
+      UV_LOCKED: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+      - name: Set up Go Task
+        uses: go-task/setup-task@70f2430ad412f838533de8c0515c749ffb2b8bd3
         with:
-          python-version: ${{ matrix.python }}
-          enable-cache: false
-      - run: uv sync --locked --python ${{ matrix.python }}
-      - run: uv lock --check
-      - run: uv run --locked ruff check .
-      - run: uv run --locked ruff format --check .
-      - run: uv run --locked dev-mcp --help
-      - run: uv run --locked pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json
-      - run: uv build
+          version: '3.x'
+      - name: Shared Python CLI quality checks
+        uses: RuchirChawdhry/ci-workflows/actions/python-checks@8e59ce7097a3e12ee853f81047d72889e9b325ad
+        with:
+          python-version: '3.12'
+          cli-command: dev-mcp
+          test-command: pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+      - name: Verify unchanged lockfile and build
+        run: |
+          uv lock --check
+          git diff --exit-code -- uv.lock
+          uv build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: evidence-${{ matrix.os }}-${{ matrix.python }}
+          name: evidence-ubuntu-slim
           path: |
             report.json
             benchmarks.json

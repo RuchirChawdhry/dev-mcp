@@ -11,6 +11,7 @@ class Model(BaseModel):
 class GlobalConfig(Model):
     schema_version: Literal[1] = 1
     workspaces: list[Path] = Field(default_factory=list)
+    trusted_projects: list[Path] = Field(default_factory=list)
     registry_path: Path | None = None
     max_depth: int = Field(default=4, ge=0, le=12)
     max_projects: int = Field(default=200, ge=1, le=2000)
@@ -22,6 +23,10 @@ class ProjectConfig(Model):
     stacks: list[str] = Field(default_factory=list)
     tasks: dict[str, str] = Field(default_factory=dict)
     documentation: list[str] = Field(default_factory=list)
+    test_runner: (
+        Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"] | None
+    ) = None
+    test_reports: list[str] = Field(default_factory=list)
 
 
 class GitIdentity(Model):
@@ -132,3 +137,78 @@ class ConfigResult(Model):
 class ErrorResult(Model):
     error: str
     detail: str
+
+
+class TaskDetail(Model):
+    project_id: str
+    task: TaskInfo
+    commands: list[str] = Field(default_factory=list)
+    dependencies: list[str] = Field(default_factory=list)
+    accepts_cli_args: bool = False
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ExecutionResult(Model):
+    id: str
+    project_id: str
+    task: str
+    state: Literal["running", "succeeded", "failed", "cancelled", "timed_out", "abandoned"]
+    started_at: float
+    finished_at: float | None = None
+    duration_seconds: float | None = None
+    timeout_seconds: int
+    exit_code: int | None = None
+    stdout: str = ""
+    stderr: str = ""
+    output_truncated: bool = False
+    cancel_requested: bool = False
+    detail: str | None = None
+
+
+class CancellationResult(Model):
+    project_id: str
+    execution_id: str
+    requested: bool
+
+
+class TestRunner(Model):
+    name: Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"]
+    evidence: str
+    selected: bool = False
+
+
+class TestRunnerInventory(Model):
+    project_id: str
+    task: str | None = None
+    runners: list[TestRunner] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class TestFailure(Model):
+    name: str
+    suite: str | None = None
+    file: str | None = None
+    line: int | None = None
+    message: str = ""
+    trace: str = ""
+    status: Literal["failed", "error"] = "failed"
+
+
+class TestReport(Model):
+    path: str
+    format: Literal["ctrf", "junit"]
+    modified_at: float
+    total: int
+    passed: int
+    failed: int
+    skipped: int
+    other: int = 0
+    failures: list[TestFailure] = Field(default_factory=list)
+    freshness: Literal["fresh", "stale", "unknown"] = "unknown"
+    newer_sources: list[str] = Field(default_factory=list)
+
+
+class TestResults(Model):
+    project_id: str
+    reports: list[TestReport] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

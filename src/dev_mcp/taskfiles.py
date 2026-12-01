@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from .config import read_yaml
-from .models import Project, TaskInfo, TaskInventory
+from .models import Project, TaskDetail, TaskInfo, TaskInventory
 
 TASKFILES = (
     "Taskfile.yml",
@@ -160,3 +160,49 @@ def list_tasks(project: Project) -> TaskInventory:
     inventory.tasks = [found[key] for key in sorted(found) if key not in conflicts]
     inventory.includes = sorted(set(inventory.includes))
     return inventory
+
+
+def inspect_task(project: Project, name: str) -> TaskDetail:
+    inventory = list_tasks(project)
+    exact = [task for task in inventory.tasks if task.name == name]
+    matches = exact or [task for task in inventory.tasks if name in task.aliases]
+    if len(matches) != 1:
+        raise ValueError(f"Task is unknown or ambiguous: {name}")
+    task = matches[0]
+    source = (project.root / (task.source or "")).resolve()
+    if not source.is_relative_to(project.root) or not source.is_file():
+        raise ValueError("Task source is unavailable")
+    data = read_yaml(source)
+    # Flattened and namespaced includes still use the literal declaration key.
+    declarations = data.get("tasks", {}) or {}
+    keys = [
+        key for key in declarations if task.name == str(key) or task.name.endswith(":" + str(key))
+    ]
+    if not keys:
+        raise ValueError("Task declaration is unavailable")
+    key = max(keys, key=lambda item: len(str(item)))
+    value = declarations[key]
+    metadata = (
+        value
+        if isinstance(value, dict)
+        else {"cmds": value if isinstance(value, list) else [value]}
+    )
+    commands = metadata.get("cmds", []) or []
+    deps = metadata.get("deps", []) or []
+
+    def describe(item):
+        if isinstance(item, str):
+            return item
+        if isinstance(item, dict):
+            return str(item.get("cmd", item.get("task", "[structured declaration]")))
+        return "[structured declaration]"
+
+    raw = [describe(item) for item in commands] if isinstance(commands, list) else []
+    return TaskDetail(
+        project_id=project.id,
+        task=task,
+        commands=[item[:1000] for item in raw[:30]],
+        dependencies=[describe(item)[:200] for item in deps[:30]] if isinstance(deps, list) else [],
+        accepts_cli_args=any("CLI_ARGS" in item for item in raw),
+        warnings=["Literal declarations only; execution may evaluate project code."],
+    )

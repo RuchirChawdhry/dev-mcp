@@ -20,3 +20,5 @@ Every inspection operation returns a typed response. Pass --json for machine-rea
 PROJECT is a registered ID, unique registered name or explicit path. Use ./relative for an explicit relative path. Discovery accepts --max-depth and --register. Structure accepts --max-depth and --limit. Registry changes are explicit. Discovery without a path scans configured workspace roots or the current directory.
 
 After agent compaction, recover the project ID and call context_summary. This contains stable project context and a compact live Git status summary, not previous conversation history. See README for stdio configuration.
+
+See [execution and verification](execution.md) for the nine additional CLI/MCP operations, trust configuration, examples and limitations.
