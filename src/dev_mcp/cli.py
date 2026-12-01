@@ -184,6 +184,15 @@ def run_task(
         raise SystemExit(1)
 
 
+@tasks.command(name="run-many")
+def run_tasks(project: str, tasks: list[str], *, timeout: int = 300,
+              args: list[str] | None = None, json: bool = False):
+    """Run 1–10 public tasks in order, stopping on failure; arguments require one task."""
+    result = invoke(DevelopmentService.run_tasks, json, project, tasks, timeout, args)
+    if not result.ok:
+        raise SystemExit(1)
+
+
 @tasks.command(name="running")
 def running_tasks(project: str, *, limit: int = 20, json: bool = False):
     invoke(DevelopmentService.running_tasks, json, project, limit)

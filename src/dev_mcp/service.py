@@ -50,7 +50,7 @@ from .copier_models import (
     VersionInventory,
 )
 from .discovery import discover, find_root, inspect_project
-from .execution import execute
+from .execution import execute, validate_task
 from .execution_store import ExecutionStore
 from .forge_models import ActionRuns, Issues, IssueState, RunLimit, RunScope
 from .index_models import (
@@ -78,6 +78,7 @@ from .models import (
     Project,
     RegistryResult,
     Structure,
+    TaskBatchResult,
     TaskDetail,
     TaskInventory,
     TestResults,
@@ -206,6 +207,36 @@ class DevelopmentService:
                 "Project is not trusted for execution; configure trusted_projects globally"
             )
         return execute(resolved, task, timeout, args, self.executions)
+
+    def run_tasks(
+        self, project: str, tasks: list[str], timeout: int = 300, args: list[str] | None = None
+    ) -> TaskBatchResult:
+        """Run 1–10 trusted public tasks sequentially; stop at the first failure. Timeout is per task."""
+        if not 1 <= len(tasks) <= 10:
+            raise ValueError("Provide 1–10 public tasks")
+        if not 1 <= timeout <= 1800:
+            raise ValueError("timeout must be 1–1800 seconds")
+        if args and len(tasks) != 1:
+            raise ValueError("Task arguments require a single task")
+        resolved = self.resolve(project)
+        trusted = load_global(self.configuration).trusted_projects
+        if resolved.root not in [resolve_config_path(path, self.configuration) for path in trusted]:
+            raise ValueError("Project is not trusted for execution; configure trusted_projects globally")
+        # Validate the complete batch before executing anything.
+        for task in tasks:
+            validate_task(resolved, task)
+        results = []
+        for task in tasks:
+            result = self.run_task(str(resolved.root), task, timeout, args)
+            results.append(result)
+            if result.state != "succeeded":
+                break
+        return TaskBatchResult(
+            project_id=resolved.id,
+            ok=all(row.state == "succeeded" for row in results),
+            results=results,
+            skipped=tasks[len(results):],
+        )
 
     def running_tasks(self, project: str, limit: int = 20) -> list[ExecutionResult]:
         """List active invocations for the selected project."""
