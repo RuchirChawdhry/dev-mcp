@@ -1,0 +1,38 @@
+name: Prepare v0.3 lock and formatting
+on:
+  push:
+    branches: [feat/v0.3-execution]
+    paths:
+      - .github/workflows/prepare-v03.yml
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.repository == 'RuchirChawdhry/dev-mcp' && github.ref == 'refs/heads/feat/v0.3-execution'
+    runs-on: ubuntu-slim
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/v0.3-execution
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          python-version: '3.12'
+          enable-cache: false
+      - name: Update lockfile and format
+        run: |
+          uv lock
+          uv sync --locked
+          uv run --locked ruff check --fix .
+          uv run --locked ruff format .
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add uv.lock src tests
+          git diff --cached --quiet || git commit -m "build(deps): update lockfile and normalize v0.3 formatting"
+          git push origin HEAD:refs/heads/feat/v0.3-execution
