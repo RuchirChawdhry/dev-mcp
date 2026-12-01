@@ -399,3 +399,30 @@ def test_persistent_catalog_session(service, git_project, binary):
         assert service.search_code(str(git_project), "persistent_delta", refresh_index=False).hits
     finally:
         session.close()
+
+
+# Discover repositories introduced after startup using only the notified subtree.
+def test_new_repository_notification(service, git_project, binary, monkeypatch):
+    from dev_mcp import background
+
+    roots = [git_project.parent]
+    projects = {
+        Path(item["Root"]): item for item in background.catalog_projects(service, roots)
+    }
+    original = background.catalog_projects
+    peer = git_project.parent / "new-repo"
+    peer.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=peer, check=True)
+    (peer / "logic.py").write_text("def new_repository(): pass\n", encoding="utf-8")
+
+    # Reject a scan of the complete workspace during repository discovery.
+    def scoped_discovery(service, roots=None):
+        assert roots == [peer]
+        return original(service, roots)
+
+    monkeypatch.setattr(background, "catalog_projects", scoped_discovery)
+    pending = background.changed_projects(service, roots, projects, {(1, str(peer / ".git"))})
+    assert [item["Root"] for item in pending] == [str(peer)]
+    assert background.dispatch_catalog(service, binary, pending)
+    assert service.search_code(str(peer), "new_repository", refresh_index=False).hits
+    assert background.changed_projects(service, roots, projects, set()) == []

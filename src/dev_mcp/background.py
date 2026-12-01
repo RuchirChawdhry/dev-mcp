@@ -197,7 +197,10 @@ class CatalogSession:
                 self.process.kill()
                 self.process.wait()
         self.reader.join(timeout=5)
-        self.process.stdin.close()
+        try:
+            self.process.stdin.close()
+        except BrokenPipeError:
+            pass
         self.process.stdout.close()
         self.process = None
 
@@ -285,8 +288,11 @@ def has_descendants(service, project_id, relative):
 
 # Route notifications to the nearest Git root, refreshing policy only on reconciliation.
 def changed_projects(service, roots, projects, changes):
+    if not changes:
+        return []
     grouped = {}
     reconcile = set()
+    removed_roots = set()
     for change, raw in changes:
         path = Path(raw)
         if change == 1 and path.is_dir() and discovery_path(path, roots):
@@ -295,14 +301,22 @@ def changed_projects(service, roots, projects, changes):
                 if root not in projects:
                     projects[root] = item
                     reconcile.add(root)
-        if path.name == ".git" and path.exists() and discovery_path(path.parent, roots):
-            root = path.parent
-            if root not in projects:
+        if ".git" in path.parts:
+            root = Path(*path.parts[: path.parts.index(".git")])
+            if (
+                root not in projects
+                and (root / ".git").exists()
+                and discovery_path(root, roots)
+            ):
                 for item in catalog_projects(service, [root]):
                     discovered = Path(item["Root"])
                     if discovered not in projects:
                         projects[discovered] = item
                         reconcile.add(discovered)
+        if change == 3:
+            removed_roots.update(
+                root for root in projects if root.is_relative_to(path) or path == root / ".git"
+            )
         for root in (path, *path.parents):
             if root not in projects:
                 continue
@@ -318,7 +332,7 @@ def changed_projects(service, roots, projects, changes):
             elif relative.parts:
                 grouped.setdefault(root, set()).add(relative.as_posix())
             break
-    for root in list(projects):
+    for root in removed_roots:
         if not (root / ".git").exists():
             with service.index.connect(write=True) as db:
                 db.execute(

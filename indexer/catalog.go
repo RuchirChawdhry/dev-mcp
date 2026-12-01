@@ -30,11 +30,12 @@ type prepared struct {
 func prepare(items []candidate) []prepared {
 	out := make([]prepared, len(items))
 	var wg sync.WaitGroup
-	for worker := 0; worker < 4; worker++ {
+	workers := min(4, len(items))
+	for worker := 0; worker < workers; worker++ {
 		wg.Add(1)
 		go func(start int) {
 			defer wg.Done()
-			for i := start; i < len(items); i += 4 {
+			for i := start; i < len(items); i += workers {
 				item := items[i]
 				data, err := readSource(item.path, item.name, item.lang, item.info)
 				out[i] = prepared{item, data, err}
