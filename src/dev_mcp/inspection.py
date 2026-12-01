@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .config import load_project
 from .discovery import SKIP
-from .models import Capabilities, GitChange, GitStatus, Project, Structure
+from .models import Capabilities, CapabilityEvidence, GitChange, GitStatus, Project, Structure
 from .taskfiles import list_tasks
 
 OPERATIONS = ("setup", "doctor", "build", "test", "check", "lint", "format", "dev", "screenshots")
@@ -14,18 +14,56 @@ OPERATIONS = ("setup", "doctor", "build", "test", "check", "lint", "format", "de
 def capabilities(project: Project) -> Capabilities:
     inventory = list_tasks(project)
     config = load_project(project.root)
-    available = {item.name for item in inventory.tasks if not item.internal}
-    operations = {name: name for name in OPERATIONS if name in available}
+    public = {item.name: item for item in inventory.tasks if not item.internal}
+    aliases: dict[str, list[str]] = {}
+    for item in public.values():
+        for alias in item.aliases:
+            aliases.setdefault(alias, []).append(item.name)
+    operations = {}
+    evidence = {}
     warnings = inventory.warnings.copy()
+    synonyms = {
+        "setup": ("install", "bootstrap"),
+        "doctor": ("doctor:json", "diagnostics"),
+        "check": ("verify", "validate"),
+        "lint": ("lint:all",),
+        "format": ("fmt", "format:fix"),
+        "dev": ("develop", "start"),
+        "test": ("test:all", "tests"),
+        "build": ("build:all",),
+        "screenshots": ("screenshots:all",),
+    }
+    for operation in OPERATIONS:
+        candidates = (operation, *synonyms.get(operation, ()))
+        selected = None
+        origin = None
+        for candidate in candidates:
+            if candidate in public:
+                selected, origin = candidate, "exact" if candidate == operation else "synonym"
+                break
+            if len(aliases.get(candidate, [])) == 1:
+                selected, origin = aliases[candidate][0], "alias"
+                break
+        if selected is None:
+            matches = [name for name in public if name.split(":")[-1] in candidates]
+            if len(matches) == 1:
+                selected, origin = matches[0], "namespace"
+            elif matches:
+                warnings.append(f"Ambiguous operation {operation}: {', '.join(sorted(matches))}")
+        if selected is not None:
+            operations[operation] = selected
+            evidence[operation] = CapabilityEvidence(task=selected, source=public[selected].source, inferred_by=origin)
     for operation, task in config.tasks.items():
-        if task in available:
-            operations[operation] = task
+        target = task if task in public else (aliases[task][0] if len(aliases.get(task, [])) == 1 else None)
+        if target:
+            operations[operation] = target
+            evidence[operation] = CapabilityEvidence(task=target, source=public[target].source, inferred_by="configured")
         else:
+            operations.pop(operation, None)
+            evidence.pop(operation, None)
             warnings.append(f"Configured task not discovered: {operation} -> {task}")
-    return Capabilities(
-        project_id=project.id, operations=operations, git=project.git is not None,
-        stacks=project.stacks, warnings=warnings,
-    )
+    return Capabilities(project_id=project.id, operations=operations, evidence=evidence,
+        git=project.git is not None, stacks=project.stacks, warnings=warnings)
 
 
 def structure(project: Project, max_depth: int = 2, limit: int = 100) -> Structure:

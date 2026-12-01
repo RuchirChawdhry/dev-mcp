@@ -66,9 +66,16 @@ class TaskInventory(Model):
     warnings: list[str] = Field(default_factory=list)
 
 
+class CapabilityEvidence(Model):
+    task: str
+    source: str | None = None
+    inferred_by: Literal["exact", "synonym", "alias", "namespace", "configured"]
+
+
 class Capabilities(Model):
     project_id: str
     operations: dict[str, str]
+    evidence: dict[str, CapabilityEvidence] = Field(default_factory=dict)
     git: bool
     stacks: list[str]
     warnings: list[str] = Field(default_factory=list)

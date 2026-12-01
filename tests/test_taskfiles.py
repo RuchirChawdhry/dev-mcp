@@ -52,3 +52,20 @@ def test_workspace_boundary_and_conflicts(service, make_project, tmp_path):
     assert result.tasks == []
     assert any("outside project root" in warning for warning in result.warnings)
     assert any("Conflicting" in warning for warning in result.warnings)
+
+
+def test_capability_provenance_and_ambiguity(service, make_project):
+    root = make_project("capabilities")
+    (root / "sub.yml").write_text("tasks:\n  build: {}\n  lint: {}\n", encoding="utf-8")
+    (root / "Taskfile.yml").write_text(
+        "includes:\n  ui: sub.yml\n  api: sub.yml\n"
+        "tasks:\n  verify: {}\n  format-code: {aliases: [fmt]}\n", encoding="utf-8"
+    )
+    (root / ".dev-mcp.yml").write_text("tasks:\n  build: ui:build\n", encoding="utf-8")
+    result = service.project_capabilities(str(root))
+    assert result.operations == {"check": "verify", "format": "format-code", "build": "ui:build"}
+    assert result.evidence["build"].inferred_by == "configured"
+    assert result.evidence["check"].inferred_by == "synonym"
+    assert result.evidence["format"].inferred_by == "alias"
+    assert result.evidence["build"].source == "sub.yml"
+    assert any("Ambiguous operation lint" in warning for warning in result.warnings)
