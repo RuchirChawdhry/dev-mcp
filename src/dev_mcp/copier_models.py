@@ -35,3 +35,13 @@ class AnswerInventory(AdapterResult):
     questions: list[Question] = Field(default_factory=list)
     answer_keys: list[str] = Field(default_factory=list)
     schema_available: bool = False
+
+
+class Feature(Model):
+    name: str
+    enabled: bool | None = None
+    source: Literal["answer", "default", "unknown"]
+
+
+class FeatureInventory(AdapterResult):
+    features: list[Feature] = Field(default_factory=list)

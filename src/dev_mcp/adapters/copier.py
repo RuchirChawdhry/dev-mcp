@@ -12,7 +12,7 @@ from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, Provenance, Question
+from ..copier_models import AnswerInventory, Feature, FeatureInventory, Provenance, Question
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -253,4 +253,20 @@ def questions(project: Project, template: str | None = None, ref: str | None = N
         result.questions.append(row)
     result.truncated = len(keys) > 200
     result.warnings.append("Literal metadata only; secret values, unknown non-boolean answers and structured values are omitted.")
+    return result
+
+
+def features(project: Project, template: str | None = None, ref: str | None = None) -> FeatureInventory:
+    info = questions(project, template, ref)
+    result = FeatureInventory(project_id=project.id, warnings=info.warnings, truncated=info.truncated)
+    for question in info.questions:
+        if question.secret or not (question.name.startswith(("enable_", "with_", "use_")) or question.type == "bool" or isinstance(question.value, bool)):
+            continue
+        if isinstance(question.value, bool):
+            row = Feature(name=question.name, enabled=question.value, source="answer")
+        elif not question.answered and not question.conditional and isinstance(question.default, bool):
+            row = Feature(name=question.name, enabled=question.default, source="default")
+        else:
+            row = Feature(name=question.name, source="unknown")
+        result.features.append(row)
     return result
