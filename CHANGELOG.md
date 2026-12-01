@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (unreleased)
+
+- Add three minimal read-only forge operations: recent runs, failed runs and issues, via authenticated gh and tea subprocesses.
+- Support repository and account scopes, one/five run limits and compact issue lists.
+
 ## 0.5.0 (unreleased)
 
 - Add typed technology adapters for Python, FastAPI, Svelte, SQLite and environment inspection.
