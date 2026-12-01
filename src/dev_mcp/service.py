@@ -23,8 +23,10 @@ from .models import (
     TaskInventory,
     TaskDetail,
     TestRunnerInventory,
+    TestResults,
 )
 from .registry import Registry
+from .reports import test_results
 from .taskfiles import inspect_task
 from .verification import discover_runners, focused_args
 
@@ -172,6 +174,10 @@ class DevelopmentService:
             raise ValueError("No test task configured")
         args = focused_args(resolved, inventory, files, match)
         return self.run_task(project, inventory.task, timeout, args)
+
+    def test_results(self, project: str) -> TestResults:
+        """Read bounded CTRF and JUnit reports without rerunning tests."""
+        return test_results(self.resolve(project))
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""

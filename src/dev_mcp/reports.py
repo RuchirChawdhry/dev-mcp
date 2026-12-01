@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 from xml.etree import ElementTree
 
+from .config import load_project
 from .execution import redact
-from .models import TestFailure, TestReport
+from .models import Project, TestFailure, TestReport, TestResults
 
 MAX_REPORT_BYTES = 10 * 1024 * 1024
 MAX_FAILURES = 50
@@ -78,3 +79,44 @@ def parse_junit(path: Path, relative: str) -> TestReport:
             counts["passed"] += 1
     return TestReport(path=relative, format="junit", modified_at=path.stat().st_mtime,
         total=len(cases), failures=failures, **counts)
+
+
+DEFAULT_REPORTS = (
+    "report.json", "ctrf/ctrf-report.json", "ctrf-report.json", "reports/ctrf.json",
+    "junit.xml", "backend.xml", "reports/junit.xml", "test-results/junit.xml",
+    "frontend/browser.xml", "frontend/junit.xml", "frontend/test-results/junit.xml",
+)
+
+
+def test_results(project: Project) -> TestResults:
+    config = load_project(project.root)
+    result = TestResults(project_id=project.id)
+    paths = config.test_reports or list(DEFAULT_REPORTS)
+    if len(paths) > 50:
+        result.warnings.append("Report discovery limited to 50 paths")
+    seen = set()
+    for value in paths[:50]:
+        path = (project.root / value).resolve()
+        if not path.is_relative_to(project.root):
+            result.warnings.append("Skipped report outside project root")
+            continue
+        if path in seen:
+            continue
+        seen.add(path)
+        if not path.is_file():
+            if config.test_reports:
+                result.warnings.append(f"Missing configured report: {value}")
+            continue
+        relative = path.relative_to(project.root).as_posix()
+        try:
+            if path.suffix.lower() == ".json":
+                report = parse_ctrf(path, relative)
+            elif path.suffix.lower() == ".xml":
+                report = parse_junit(path, relative)
+            else:
+                raise ValueError("Report must be JSON or XML")
+            result.reports.append(report)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, ElementTree.ParseError) as exc:
+            result.warnings.append(f"Cannot inspect {relative}: {type(exc).__name__}")
+    result.reports.sort(key=lambda item: item.modified_at, reverse=True)
+    return result
