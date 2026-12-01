@@ -2,8 +2,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import agent_context
-from .agent_models import AgentClient, AgentContext, AgentTools, ContextSection, Documentation, Instructions, Profile, RestoredContext, Snapshot
+from . import agent_context, agent_hooks
+from .agent_models import AgentClient, AgentContext, AgentDiagnostics, HookConfiguration, AgentTools, ContextSection, Documentation, Instructions, Profile, RestoredContext, Snapshot
 from .agent_store import SnapshotStore
 from .adapter_models import (
     AdapterInventory,
@@ -577,6 +577,19 @@ class DevelopmentService:
         return RestoredContext(project_id=resolved.id, context=result, snapshot_found=snap is not None,
                                saved_at=snap.saved_at if snap else None, changed_instructions=changed,
                                warnings=[] if snap else ["No matching recent checkpoint; returned live project context only."])
+
+    def agent_hook_config(self, client: AgentClient) -> HookConfiguration:
+        """Return a review-only Codex or Claude Code hook configuration."""
+        return agent_hooks.hook_configuration(client)
+
+    def agent_doctor(self, project: str) -> AgentDiagnostics:
+        """Inspect client availability and project hook declarations without running clients."""
+        return agent_hooks.integration_diagnostics(self.resolve(project))
+
+    def agent_clear_snapshot(self, project: str, client: AgentClient, session: str) -> RegistryResult:
+        """Remove one session checkpoint, not project files."""
+        resolved = self.resolve(project)
+        return RegistryResult(project_id=resolved.id, removed=self.snapshots.clear(resolved, client, session))
 
     def context_summary(self, project: str | None = None) -> ContextSummary:
         """Return a bounded live project summary suitable for agent context recovery."""
