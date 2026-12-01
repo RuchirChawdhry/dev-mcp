@@ -221,17 +221,28 @@ def test_continuous_service_refresh(service, git_project, binary):
     if sys.platform != "linux":
         pytest.skip("POSIX service process lifecycle")
     command = [
-        sys.executable, "-m", "dev_mcp", "service", "run", "--indexer", binary,
-        "--root", str(git_project.parent), "--interval", "5",
+        sys.executable,
+        "-m",
+        "dev_mcp",
+        "service",
+        "run",
+        "--indexer",
+        binary,
+        "--root",
+        str(git_project.parent),
+        "--interval",
+        "5",
     ]
+
     # Wait for observable state instead of relying on a fixed startup delay.
     def await_symbol(name):
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline:
             assert child.poll() is None
-            if service.index.active() and service.search_symbols(
-                str(git_project), name, refresh_index=False
-            ).hits:
+            if (
+                service.index.active()
+                and service.search_symbols(str(git_project), name, refresh_index=False).hits
+            ):
                 return
             time.sleep(0.2)
         pytest.fail("Continuous service did not publish " + name)
