@@ -34,11 +34,23 @@ def read_instruction(project: Project, path: Path, kind: str) -> InstructionFile
 def instruction_files(project: Project, target: str | None = None) -> Instructions:
     result = Instructions(project_id=project.id, target=target)
     # Root-level instructions, AGENTS.override.md takes precedence over AGENTS.md.
-    folder = project.root
-    for names, kind in ((("AGENTS.override.md", "AGENTS.md"), "agents"), (("CLAUDE.md",), "claude")):
-        for name in names:
-            item = read_instruction(project, folder / name, kind)
-            if item is not None:
-                result.files.append(item)
-                break
+    folder = target_directory(project, target)
+    directories = [project.root, *reversed([p for p in (folder, *folder.parents)
+                   if p != project.root and p.is_relative_to(project.root)])]
+    for directory in directories:
+        for names, kind in ((("AGENTS.override.md", "AGENTS.md"), "agents"), (("CLAUDE.md",), "claude")):
+            for name in names:
+                try:
+                    item = read_instruction(project, directory / name, kind)
+                except OSError:
+                    result.warnings.append("Unreadable instruction file")
+                    continue
+                if item is not None:
+                    if len(result.files) >= MAX_INSTRUCTIONS:
+                        result.truncated = True
+                        return result
+                    result.files.append(item)
+                    break
+    result.truncated |= any(item.truncated for item in result.files)
+    result.warnings.append("Applicable root-to-target files only; client-specific global rules and imports are not expanded.")
     return result
