@@ -1,0 +1,8 @@
+# Dev MCP
+
+> Standalone multi-project development intelligence. Local CLI and MCP; do not modify this tool during application work.
+
+- [README](README.md): installation and onboarding
+- [CLI and MCP operations](docs/commands.md): project discovery, inspection and context recovery
+- [Configuration](docs/configuration.md): YAML and workspace setup
+- [Architecture](docs/architecture.md): isolation, registry and trust boundaries

@@ -1,0 +1,124 @@
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class GlobalConfig(Model):
+    schema_version: Literal[1] = 1
+    workspaces: list[Path] = Field(default_factory=list)
+    registry_path: Path | None = None
+    max_depth: int = Field(default=4, ge=0, le=12)
+    max_projects: int = Field(default=200, ge=1, le=2000)
+
+
+class ProjectConfig(Model):
+    schema_version: Literal[1] = 1
+    name: str | None = None
+    stacks: list[str] = Field(default_factory=list)
+    tasks: dict[str, str] = Field(default_factory=dict)
+    documentation: list[str] = Field(default_factory=list)
+
+
+class GitIdentity(Model):
+    root: Path
+    git_dir: Path
+    worktree: bool
+
+
+class Project(Model):
+    id: str
+    name: str
+    root: Path
+    stacks: list[str]
+    manifests: list[str]
+    git: GitIdentity | None = None
+    template_source: str | None = None
+    template_version: str | None = None
+    features: dict[str, bool] = Field(default_factory=dict)
+    documentation: list[str] = Field(default_factory=list)
+
+
+class DiscoveryResult(Model):
+    projects: list[Project]
+    truncated: bool = False
+    warnings: list[str] = Field(default_factory=list)
+
+
+class TaskInfo(Model):
+    name: str
+    description: str = ""
+    internal: bool = False
+
+
+class TaskInventory(Model):
+    project_id: str
+    source: str | None = None
+    tasks: list[TaskInfo] = Field(default_factory=list)
+    includes: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class Capabilities(Model):
+    project_id: str
+    operations: dict[str, str]
+    git: bool
+    stacks: list[str]
+    warnings: list[str] = Field(default_factory=list)
+
+
+class Structure(Model):
+    project_id: str
+    paths: list[str]
+    truncated: bool
+
+
+class GitChange(Model):
+    path: str
+    staged: str
+    unstaged: str
+    original_path: str | None = None
+
+
+class GitStatus(Model):
+    project_id: str
+    branch: str | None = None
+    changes: list[GitChange] = Field(default_factory=list)
+    total: int = 0
+    available: bool = True
+    detail: str | None = None
+
+
+class Diagnostic(Model):
+    name: str
+    status: Literal["ok", "warning", "error"]
+    detail: str
+
+
+class DoctorResult(Model):
+    ok: bool
+    checks: list[Diagnostic]
+
+
+class ContextSummary(Model):
+    project_id: str
+    summary: str
+
+
+class RegistryResult(Model):
+    project_id: str
+    removed: bool
+
+
+class ConfigResult(Model):
+    path: Path
+    config: GlobalConfig
+
+
+class ErrorResult(Model):
+    error: str
+    detail: str

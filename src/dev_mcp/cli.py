@@ -1,0 +1,133 @@
+import json
+import sys
+from collections.abc import Callable
+
+from cyclopts import App
+from pydantic import BaseModel
+from rich.console import Console
+from rich.pretty import Pretty
+
+from .models import ErrorResult
+from .service import DevelopmentService
+
+app = App(name="dev-mcp", help="Local multi-project development intelligence.")
+projects = App(name="projects")
+project_app = App(name="project")
+tasks = App(name="tasks")
+git = App(name="git")
+context = App(name="context")
+config = App(name="config")
+for group in (projects, project_app, tasks, git, context, config):
+    app.command(group)
+
+
+def emit(value: BaseModel | list[BaseModel], as_json: bool) -> None:
+    data = value.model_dump(mode="json") if isinstance(value, BaseModel) else [
+        item.model_dump(mode="json") for item in value
+    ]
+    if as_json:
+        print(json.dumps(data, ensure_ascii=True, indent=2))
+    else:
+        Console().print(Pretty(data, expand_all=True))
+
+
+def invoke(action: Callable, as_json: bool, *args):
+    try:
+        value = action(DevelopmentService(), *args)
+    except Exception as exc:
+        # CLI errors never masquerade as successful JSON results.
+        if as_json:
+            print(ErrorResult(error=type(exc).__name__, detail=str(exc)).model_dump_json())
+        else:
+            print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    emit(value, as_json)
+    return value
+
+
+@app.command
+def serve():
+    """Start the local stdio MCP server."""
+    from .server import create_server
+
+    create_server().run(transport="stdio", show_banner=False)
+
+
+@app.command
+def discover(path: str | None = None, *, max_depth: int | None = None, register: bool = False,
+             json: bool = False):
+    """Discover projects without executing project commands."""
+    invoke(DevelopmentService.discover_projects, json, path, max_depth, register)
+
+
+@app.command
+def doctor(*, json: bool = False):
+    """Check the standalone development tool environment."""
+    result = invoke(DevelopmentService.doctor, json)
+    if not result.ok:
+        raise SystemExit(1)
+
+
+@projects.command(name="list")
+def list_projects(*, json: bool = False):
+    """List registered projects (stored snapshots)."""
+    invoke(DevelopmentService.list_projects, json)
+
+
+@projects.command
+def register(path: str, *, json: bool = False):
+    """Register a project root or a path within it."""
+    invoke(DevelopmentService.register_project, json, path)
+
+
+@projects.command
+def unregister(project: str, *, json: bool = False):
+    """Remove a registered project by ID or unique name."""
+    invoke(DevelopmentService.unregister_project, json, project)
+
+
+@config.command(name="add-workspace")
+def add_workspace(path: str, *, json: bool = False):
+    """Add a global workspace discovery root."""
+    invoke(DevelopmentService.add_workspace, json, path)
+
+
+@project_app.command(name="context")
+def project_context(project: str | None = None, *, json: bool = False):
+    """Inspect live project metadata."""
+    invoke(DevelopmentService.project_context, json, project)
+
+
+@project_app.command(name="capabilities")
+def project_capabilities(project: str | None = None, *, json: bool = False):
+    """Inspect project capabilities."""
+    invoke(DevelopmentService.project_capabilities, json, project)
+
+
+@project_app.command(name="structure")
+def project_structure(project: str | None = None, *, max_depth: int = 2, limit: int = 100,
+                      json: bool = False):
+    """Inspect bounded project structure."""
+    invoke(DevelopmentService.project_structure, json, project, max_depth, limit)
+
+
+@tasks.command(name="list")
+def list_tasks(project: str | None = None, *, json: bool = False):
+    """List statically discovered Task commands."""
+    invoke(DevelopmentService.list_tasks, json, project)
+
+
+@git.command(name="status")
+def git_status(project: str | None = None, *, json: bool = False):
+    """Inspect working-tree status."""
+    invoke(DevelopmentService.git_status, json, project)
+
+
+@context.command(name="summary")
+def context_summary(project: str | None = None, *, json: bool = False):
+    """Return compact context for an agent."""
+    invoke(DevelopmentService.context_summary, json, project)
+
+
+def main():
+    app()
