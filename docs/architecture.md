@@ -13,3 +13,5 @@ Technology adapters use typed results, the bounded project source scanner and ex
 Copier inspection is static and revision-aware. It reads local Git objects without checkout/fetch, separates literal file differences from dynamic rendering, and returns review-only plans rather than executing template code.
 
 Agent context assembly uses bounded local metadata and instruction resolution. Explicit checkpoints are keyed by project/worktree, client and session in SQLite, with seven-day restore eligibility. Hook handlers rebuild live state and never parse transcripts.
+
+Package discovery uses typed responses from bounded native package-manager metadata calls, with official PyPI metadata as an exact-name fallback. No package installation or arbitrary command interface is exposed.

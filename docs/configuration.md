@@ -41,3 +41,5 @@ Optional forge_provider and forge_remote select the forge for a project. See [fo
 Optional copier_template selects a local template checkout; copier_answers_file selects a workspace-relative answers file. See [Copier intelligence](copier.md).
 
 Agent hook configuration is printed for review; Dev MCP never automatically edits Codex or Claude Code settings. See [agent integration](agent.md).
+
+Package discovery accepts an explicit ecosystem or infers one from an unambiguous project. It reuses installed managers and configured sources. See [package discovery](packages.md).

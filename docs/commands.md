@@ -32,3 +32,5 @@ See [forge intelligence](forge.md) for recent runs, failures and issues.
 See [Copier intelligence](copier.md) for ten additional CLI/MCP operations.
 
 See [agent integration](agent.md) for nine CLI/MCP operations and the CLI-only hook runner.
+
+See [package discovery](packages.md) for three additional CLI/MCP operations.

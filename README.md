@@ -75,3 +75,7 @@ Inspect recorded template provenance, questions, feature flags, local updates, l
 ## Agent onboarding and recovery
 
 Use `dev-mcp agent context . --json` for compact onboarding, `agent instructions` for root-to-target rules, and `agent hook-config codex` or `agent hook-config claude` for review-only post-compaction hooks. See [agent integration](docs/agent.md).
+
+## Package discovery
+
+Use `dev-mcp packages search`, `dev-mcp packages dependencies` and `dev-mcp packages documentation` to discover existing libraries before implementing new functionality. See [package discovery](docs/packages.md) for ecosystem coverage and limitations.
