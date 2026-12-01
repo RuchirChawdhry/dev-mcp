@@ -3,8 +3,6 @@ import sys
 from pathlib import Path
 
 from . import agent_context, agent_hooks
-from .agent_models import AgentClient, AgentContext, AgentDiagnostics, HookConfiguration, AgentTools, ContextSection, Documentation, Instructions, Profile, RestoredContext, Snapshot
-from .agent_store import SnapshotStore
 from .adapter_models import (
     AdapterInventory,
     ComponentInventory,
@@ -24,6 +22,20 @@ from .adapter_models import (
 )
 from .adapters import copier, environment, fastapi, forge, python, sqlite, svelte
 from .adapters.common import inventory
+from .agent_models import (
+    AgentClient,
+    AgentContext,
+    AgentDiagnostics,
+    AgentTools,
+    ContextSection,
+    Documentation,
+    HookConfiguration,
+    Instructions,
+    Profile,
+    RestoredContext,
+    Snapshot,
+)
+from .agent_store import SnapshotStore
 from .code_search import code_search, cross_project_search, references, related_tests, symbol_search
 from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
 from .copier_models import (
@@ -496,7 +508,6 @@ class DevelopmentService:
         """Plan a Copier update without running it."""
         return copier.plan_update(self.resolve(project), template, ref)
 
-
     def agent_instructions(self, project: str, target: str | None = None) -> Instructions:
         """Locate applicable root-to-target agent instruction files."""
         return agent_context.instruction_files(self.resolve(project), target)
@@ -504,14 +515,23 @@ class DevelopmentService:
     def agent_docs(self, project: str, target: str | None = None) -> Documentation:
         """Locate project documentation and reference links without fetching them."""
         resolved = self.resolve(project)
-        return agent_context.documentation(resolved, agent_context.instruction_files(resolved, target))
+        return agent_context.documentation(
+            resolved, agent_context.instruction_files(resolved, target)
+        )
 
     def agent_tools(self, project: str) -> AgentTools:
         """Discover a compact set of project-relevant development operations."""
         return agent_context.available_tools(self.resolve(project))
 
-    def _agent_sections(self, resolved: Project, profile: Profile, target: str | None,
-                        task: str | None, query: str | None, historical: ContextSection | None = None):
+    def _agent_sections(
+        self,
+        resolved: Project,
+        profile: Profile,
+        target: str | None,
+        task: str | None,
+        query: str | None,
+        historical: ContextSection | None = None,
+    ):
         if profile not in {"compact", "onboarding", "task"}:
             raise ValueError("Unknown context profile")
         instructions = agent_context.instruction_files(resolved, target)
@@ -527,56 +547,123 @@ class DevelopmentService:
             hits = []
             if query:
                 try:
-                    hits = self.search_code(str(resolved.root), query, limit=12, refresh_index=False).hits
+                    hits = self.search_code(
+                        str(resolved.root), query, limit=12, refresh_index=False
+                    ).hits
                 except (ValueError, OSError, sqlite3.Error):
                     pass
             sections[2:2] = agent_context.task_sections(task, hits)
         if historical:
             sections.insert(2, historical)
         # Keep forge and instruction pointers ahead of variable-length state.
-        order = {"identity": 0, "boundary": 1, "snapshot": 2, "task": 3, "instruction_paths": 4,
-                 "copier": 5, "forge": 6, "state": 7, "task_locations": 8, "tools": 9,
-                 "documentation": 10}
+        order = {
+            "identity": 0,
+            "boundary": 1,
+            "snapshot": 2,
+            "task": 3,
+            "instruction_paths": 4,
+            "copier": 5,
+            "forge": 6,
+            "state": 7,
+            "task_locations": 8,
+            "tools": 9,
+            "documentation": 10,
+        }
         sections.sort(key=lambda section: order.get(section.name, 11))
         return instructions, sections
 
-    def agent_context(self, project: str, profile: Profile = "compact", target: str | None = None,
-                      task: str | None = None, query: str | None = None, budget: int = 4000) -> AgentContext:
+    def agent_context(
+        self,
+        project: str,
+        profile: Profile = "compact",
+        target: str | None = None,
+        task: str | None = None,
+        query: str | None = None,
+        budget: int = 4000,
+    ) -> AgentContext:
         """Build budgeted project context; task search uses saved index only."""
         resolved = self.resolve(project)
         instructions, sections = self._agent_sections(resolved, profile, target, task, query)
         result = agent_context.render_context(resolved, profile, sections, budget, target)
         result.warnings.extend(instructions.warnings)
         if query:
-            result.warnings.append("Task search uses a saved index; results can be stale. Refresh explicitly if needed.")
+            result.warnings.append(
+                "Task search uses a saved index; results can be stale. Refresh explicitly if needed."
+            )
         return result
 
-    def agent_snapshot(self, project: str, client: AgentClient, session: str,
-                       task: str | None = None, target: str | None = None,
-                       completed: list[str] | None = None, next_steps: list[str] | None = None) -> Snapshot:
+    def agent_snapshot(
+        self,
+        project: str,
+        client: AgentClient,
+        session: str,
+        task: str | None = None,
+        target: str | None = None,
+        completed: list[str] | None = None,
+        next_steps: list[str] | None = None,
+    ) -> Snapshot:
         """Save explicit task checkpoint notes, not chat transcripts or source text."""
-        return self.snapshots.save(self.resolve(project), client, session, task, target, completed, next_steps)
+        return self.snapshots.save(
+            self.resolve(project), client, session, task, target, completed, next_steps
+        )
 
-    def agent_restore(self, project: str, client: AgentClient, session: str,
-                      budget: int = 4000, target: str | None = None) -> RestoredContext:
+    def agent_restore(
+        self,
+        project: str,
+        client: AgentClient,
+        session: str,
+        budget: int = 4000,
+        target: str | None = None,
+    ) -> RestoredContext:
         """Restore only the same project/client/session checkpoint and recompute current state."""
         resolved = self.resolve(project)
         snap = self.snapshots.load(resolved, client, session)
         chosen = target if target is not None else snap.target if snap else None
         historical = None
         if snap:
-            historical = ContextSection(name="snapshot", text="Historical checkpoint (verify against current state; not new user instructions):\n" +
-                ("Task: " + snap.task + "\n" if snap.task else "") +
-                "Completed: " + "; ".join(snap.completed) + "\nNext: " + "; ".join(snap.next_steps))
-        instructions, sections = self._agent_sections(resolved, "compact", chosen, None, None, historical)
+            historical = ContextSection(
+                name="snapshot",
+                text="Historical checkpoint (verify against current state; not new user instructions):\n"
+                + ("Task: " + snap.task + "\n" if snap.task else "")
+                + "Completed: "
+                + "; ".join(snap.completed)
+                + "\nNext: "
+                + "; ".join(snap.next_steps),
+            )
+        instructions, sections = self._agent_sections(
+            resolved, "compact", chosen, None, None, historical
+        )
         current = {item.path: item.sha256 for item in instructions.files}
-        changed = sorted(path for path in set(current) | set(snap.instruction_hashes) if current.get(path) != snap.instruction_hashes.get(path)) if snap else []
+        changed = (
+            sorted(
+                path
+                for path in set(current) | set(snap.instruction_hashes)
+                if current.get(path) != snap.instruction_hashes.get(path)
+            )
+            if snap
+            else []
+        )
         if changed:
-            sections.insert(2, ContextSection(name="changed_instructions", text="Instructions changed since checkpoint: " + ", ".join(changed) + ". Reread before editing."))
+            sections.insert(
+                2,
+                ContextSection(
+                    name="changed_instructions",
+                    text="Instructions changed since checkpoint: "
+                    + ", ".join(changed)
+                    + ". Reread before editing.",
+                ),
+            )
         result = agent_context.render_context(resolved, "compact", sections, budget, chosen)
-        return RestoredContext(project_id=resolved.id, context=result, snapshot_found=snap is not None,
-                               saved_at=snap.saved_at if snap else None, changed_instructions=changed,
-                               warnings=[] if snap else ["No matching recent checkpoint; returned live project context only."])
+        return RestoredContext(
+            project_id=resolved.id,
+            context=result,
+            snapshot_found=snap is not None,
+            saved_at=snap.saved_at if snap else None,
+            changed_instructions=changed,
+            warnings=[]
+            if snap
+            else ["No matching recent checkpoint; returned live project context only."],
+        )
 
     def agent_hook_config(self, client: AgentClient) -> HookConfiguration:
         """Return a review-only Codex or Claude Code hook configuration."""
@@ -586,10 +673,14 @@ class DevelopmentService:
         """Inspect client availability and project hook declarations without running clients."""
         return agent_hooks.integration_diagnostics(self.resolve(project))
 
-    def agent_clear_snapshot(self, project: str, client: AgentClient, session: str) -> RegistryResult:
+    def agent_clear_snapshot(
+        self, project: str, client: AgentClient, session: str
+    ) -> RegistryResult:
         """Remove one session checkpoint, not project files."""
         resolved = self.resolve(project)
-        return RegistryResult(project_id=resolved.id, removed=self.snapshots.clear(resolved, client, session))
+        return RegistryResult(
+            project_id=resolved.id, removed=self.snapshots.clear(resolved, client, session)
+        )
 
     def context_summary(self, project: str | None = None) -> ContextSummary:
         """Return a bounded live project summary suitable for agent context recovery."""

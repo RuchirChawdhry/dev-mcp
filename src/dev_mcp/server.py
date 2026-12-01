@@ -2,7 +2,6 @@ import asyncio
 
 from fastmcp import FastMCP
 
-from .agent_models import AgentClient, Profile, AgentContext, AgentDiagnostics, AgentTools, Documentation, HookConfiguration, Instructions, RestoredContext, Snapshot
 from .adapter_models import (
     AdapterInventory,
     ComponentInventory,
@@ -19,6 +18,18 @@ from .adapter_models import (
     PythonInventory,
     ServiceInventory,
     UsageInventory,
+)
+from .agent_models import (
+    AgentClient,
+    AgentContext,
+    AgentDiagnostics,
+    AgentTools,
+    Documentation,
+    HookConfiguration,
+    Instructions,
+    Profile,
+    RestoredContext,
+    Snapshot,
 )
 from .copier_models import (
     AnswerInventory,
@@ -346,22 +357,51 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.agent_tools, project)
 
     @server.tool
-    async def agent_context(project: str, profile: Profile = "compact", target: str | None = None, task: str | None = None, query: str | None = None, budget: int = 4000) -> AgentContext:
+    async def agent_context(
+        project: str,
+        profile: Profile = "compact",
+        target: str | None = None,
+        task: str | None = None,
+        query: str | None = None,
+        budget: int = 4000,
+    ) -> AgentContext:
         """Build budgeted project context."""
-        return await asyncio.to_thread(service.agent_context, project, profile, target, task, query, budget)
+        return await asyncio.to_thread(
+            service.agent_context, project, profile, target, task, query, budget
+        )
 
     @server.tool
-    async def agent_snapshot(project: str, client: AgentClient, session: str, task: str | None = None, target: str | None = None, completed: list[str] | None = None, next_steps: list[str] | None = None) -> Snapshot:
+    async def agent_snapshot(
+        project: str,
+        client: AgentClient,
+        session: str,
+        task: str | None = None,
+        target: str | None = None,
+        completed: list[str] | None = None,
+        next_steps: list[str] | None = None,
+    ) -> Snapshot:
         """Save an explicit session checkpoint."""
-        return await asyncio.to_thread(service.agent_snapshot, project, client, session, task, target, completed, next_steps)
+        return await asyncio.to_thread(
+            service.agent_snapshot, project, client, session, task, target, completed, next_steps
+        )
 
     @server.tool
-    async def agent_restore(project: str, client: AgentClient, session: str, budget: int = 4000, target: str | None = None) -> RestoredContext:
+    async def agent_restore(
+        project: str,
+        client: AgentClient,
+        session: str,
+        budget: int = 4000,
+        target: str | None = None,
+    ) -> RestoredContext:
         """Restore a checkpoint with fresh project state."""
-        return await asyncio.to_thread(service.agent_restore, project, client, session, budget, target)
+        return await asyncio.to_thread(
+            service.agent_restore, project, client, session, budget, target
+        )
 
     @server.tool
-    async def agent_clear_snapshot(project: str, client: AgentClient, session: str) -> RegistryResult:
+    async def agent_clear_snapshot(
+        project: str, client: AgentClient, session: str
+    ) -> RegistryResult:
         """Clear a session checkpoint."""
         return await asyncio.to_thread(service.agent_clear_snapshot, project, client, session)
 

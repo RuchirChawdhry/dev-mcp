@@ -534,19 +534,56 @@ def agent_tools(project: str, *, json: bool = False):
 
 
 @agent_app.command(name="context")
-def agent_context(project: str, *, profile: Profile = "compact", target: str | None = None, task: str | None = None, query: str | None = None, budget: int = 4000, json: bool = False):
+def agent_context(
+    project: str,
+    *,
+    profile: Profile = "compact",
+    target: str | None = None,
+    task: str | None = None,
+    query: str | None = None,
+    budget: int = 4000,
+    json: bool = False,
+):
     """Build budgeted project context."""
     invoke(DevelopmentService.agent_context, json, project, profile, target, task, query, budget)
 
 
 @agent_app.command(name="snapshot")
-def agent_snapshot(project: str, client: AgentClient, session: str, *, task: str | None = None, target: str | None = None, completed: list[str] | None = None, next_steps: list[str] | None = None, json: bool = False):
+def agent_snapshot(
+    project: str,
+    client: AgentClient,
+    session: str,
+    *,
+    task: str | None = None,
+    target: str | None = None,
+    completed: list[str] | None = None,
+    next_steps: list[str] | None = None,
+    json: bool = False,
+):
     """Save an explicit session checkpoint."""
-    invoke(DevelopmentService.agent_snapshot, json, project, client, session, task, target, completed, next_steps)
+    invoke(
+        DevelopmentService.agent_snapshot,
+        json,
+        project,
+        client,
+        session,
+        task,
+        target,
+        completed,
+        next_steps,
+    )
 
 
 @agent_app.command(name="restore")
-def agent_restore(project: str, client: AgentClient, session: str, *, budget: int = 4000, target: str | None = None, json: bool = False):
+def agent_restore(
+    project: str,
+    client: AgentClient,
+    session: str,
+    *,
+    budget: int = 4000,
+    target: str | None = None,
+    json: bool = False,
+):
     """Restore a checkpoint with fresh project state."""
     invoke(DevelopmentService.agent_restore, json, project, client, session, budget, target)
 

@@ -14,17 +14,39 @@ def hook_configuration(client: AgentClient) -> HookConfiguration:
     if client not in {"codex", "claude"}:
         raise ValueError("Unsupported client")
     path = ".codex/hooks.json" if client == "codex" else ".claude/settings.json"
-    return HookConfiguration(client=client, path=path,
-        settings={"hooks": {"SessionStart": [{"matcher": "compact", "hooks": [
-            {"type": "command", "command": f"dev-mcp agent hook {client}", "timeout": 20}
-        ]}]}},
-        instructions=["Merge this snippet into existing project settings; do not overwrite other hooks.",
-                      "Install dev-mcp on the client PATH and review/trust the hook in the client.",
-                      "No configuration files are written by Dev MCP."])
+    return HookConfiguration(
+        client=client,
+        path=path,
+        settings={
+            "hooks": {
+                "SessionStart": [
+                    {
+                        "matcher": "compact",
+                        "hooks": [
+                            {
+                                "type": "command",
+                                "command": f"dev-mcp agent hook {client}",
+                                "timeout": 20,
+                            }
+                        ],
+                    }
+                ]
+            }
+        },
+        instructions=[
+            "Merge this snippet into existing project settings; do not overwrite other hooks.",
+            "Install dev-mcp on the client PATH and review/trust the hook in the client.",
+            "No configuration files are written by Dev MCP.",
+        ],
+    )
 
 
 def hook_output(client: AgentClient, payload: dict, service) -> dict:
-    if not isinstance(payload, dict) or payload.get("hook_event_name") != "SessionStart" or payload.get("source") != "compact":
+    if (
+        not isinstance(payload, dict)
+        or payload.get("hook_event_name") != "SessionStart"
+        or payload.get("source") != "compact"
+    ):
         return {}
     cwd = payload.get("cwd")
     session = payload.get("session_id")
@@ -42,7 +64,9 @@ def hook_output(client: AgentClient, payload: dict, service) -> dict:
         context = service.agent_context(str(project.root), target=target, budget=4000)
     else:
         context = restored.context
-    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context.text}}
+    return {
+        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context.text}
+    }
 
 
 def run_hook(client: AgentClient, service) -> None:
@@ -60,16 +84,26 @@ def run_hook(client: AgentClient, service) -> None:
 
 def integration_diagnostics(project) -> AgentDiagnostics:
     result = AgentDiagnostics(project_id=project.id)
+
     def add(name, status, detail):
         result.checks.append(AgentDiagnostic(name=name, status=status, detail=detail))
+
     for executable in ("dev-mcp", "codex", "claude", "task", "gh", "tea"):
         found = shutil.which(executable)
-        add(executable, "ok" if found else "unknown", "Available on PATH" if found else "Not found on PATH")
+        add(
+            executable,
+            "ok" if found else "unknown",
+            "Available on PATH" if found else "Not found on PATH",
+        )
     for client in ("codex", "claude"):
         expected = hook_configuration(client)
         path = project.root / expected.path
         if not path.is_file() or path.resolve() != path:
-            add(client + "_hook", "warning", "Project hook configuration absent or not a regular local file")
+            add(
+                client + "_hook",
+                "warning",
+                "Project hook configuration absent or not a regular local file",
+            )
             continue
         try:
             with path.open("rb") as stream:
@@ -79,14 +113,21 @@ def integration_diagnostics(project) -> AgentDiagnostics:
             data = json.loads(raw)
             groups = data.get("hooks", {}).get("SessionStart", [])
             configured = any(
-                group.get("matcher") in {"compact", "^compact$"} and
-                any(handler.get("type") == "command" and handler.get("command") == f"dev-mcp agent hook {client}"
-                    for handler in group.get("hooks", []))
+                group.get("matcher") in {"compact", "^compact$"}
+                and any(
+                    handler.get("type") == "command"
+                    and handler.get("command") == f"dev-mcp agent hook {client}"
+                    for handler in group.get("hooks", [])
+                )
                 for group in groups
             )
-            add(client + "_hook", "ok" if configured else "warning",
-                "Expected hook declared; client approval and execution are not verified" if configured
-                else "Expected Dev MCP compact hook not found")
+            add(
+                client + "_hook",
+                "ok" if configured else "warning",
+                "Expected hook declared; client approval and execution are not verified"
+                if configured
+                else "Expected Dev MCP compact hook not found",
+            )
         except (ValueError, TypeError, AttributeError, OSError):
             add(client + "_hook", "warning", "Unable to inspect hook JSON")
     return result
