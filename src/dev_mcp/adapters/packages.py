@@ -64,3 +64,13 @@ def inspect_package(ecosystem: Ecosystem, operation: Operation, query: str, limi
     result.truncated |= len(result.packages) > limit
     result.packages = result.packages[:limit]
     return result
+
+
+def search_packages(ecosystem: Ecosystem, query: str, limit: int = 10) -> PackageResult:
+    """Search a registry or installed metadata, depending on the manager."""
+    return inspect_package(ecosystem, "search", query, limit)
+
+
+def package_dependencies(ecosystem: Ecosystem, package: str) -> PackageResult:
+    """Return direct declared dependencies, never a resolved installation graph."""
+    return inspect_package(ecosystem, "dependencies", package)
