@@ -26,3 +26,5 @@ See [execution and verification](execution.md) for the nine additional CLI/MCP o
 See [code intelligence](indexing.md) for nine additional CLI/MCP operations for indexing and retrieval.
 
 See [technology adapters](adapters.md) for sixteen additional CLI/MCP operations and examples.
+
+See [forge intelligence](forge.md) for recent runs, failures and issues.

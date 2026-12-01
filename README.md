@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.5.0"`. The package is not yet published to PyPI.
+After the first release is published, install from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.5.1"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -63,3 +63,7 @@ The benchmark suite measures synthetic discovery, context lookup, execution, ind
 ## Scope of v0.5
 
 Recursive local Taskfile discovery, operation provenance, static project metadata, YAML configuration, SQLite WAL registry, Git status, Task inventory, typed project context, CLI/MCP parity. Controlled Go Task execution, cancellation, history, focused test selection and CTRF/JUnit inspection are included. Persistent incremental source indexing, BM25 search, symbol discovery, lexical references and related-test candidates are included. Python, FastAPI, Svelte, SQLite and environment adapters add static framework inspection. No arbitrary shell tool, project source rewriting, FastAPI runtime imports or forge network operations yet. Dev MCP is development infrastructure, not application code.
+
+## Forge intelligence
+
+Use `dev-mcp forge runs`, `dev-mcp forge failures` and `dev-mcp forge issues` for concise repository/account summaries via your authenticated gh or tea CLI. See [forge adapter](docs/forge.md).

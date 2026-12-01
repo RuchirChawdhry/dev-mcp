@@ -19,13 +19,14 @@ from .adapter_models import (
     ServiceInventory,
     UsageInventory,
 )
-from .adapters import environment, fastapi, python, sqlite, svelte
+from .adapters import environment, fastapi, forge, python, sqlite, svelte
 from .adapters.common import inventory
 from .code_search import code_search, cross_project_search, references, related_tests, symbol_search
 from .config import add_workspace, config_path, load_global, registry_path, resolve_config_path
 from .discovery import discover, find_root, inspect_project
 from .execution import execute
 from .execution_store import ExecutionStore
+from .forge_models import ActionRuns, Issues, IssueState, RunLimit, RunScope
 from .index_models import (
     CodeSearch,
     IndexRefresh,
@@ -335,6 +336,7 @@ class DevelopmentService:
                 svelte.SvelteAdapter(),
                 sqlite.SQLiteAdapter(),
                 environment.EnvironmentAdapter(),
+                forge.ForgeAdapter(),
             ],
         )
 
@@ -403,6 +405,24 @@ class DevelopmentService:
     def service_status(self, project: str, probe: bool = False) -> ServiceInventory:
         """Inspect configured loopback listeners and optional TCP reachability."""
         return environment.service_status(self.resolve(project), probe)
+
+    def recent_runs(
+        self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
+    ) -> ActionRuns:
+        """Show the latest one or five Actions runs in the selected repository or authenticated account."""
+        return forge.action_runs(self.resolve(project), scope, limit)
+
+    def failing_runs(
+        self, project: str | None = None, scope: RunScope = "repo", limit: RunLimit = 5
+    ) -> ActionRuns:
+        """Show the latest one or five failed Actions runs, without logs or reruns."""
+        return forge.action_runs(self.resolve(project), scope, limit, failed=True)
+
+    def list_issues(
+        self, project: str | None = None, state: IssueState = "open", limit: int = 10
+    ) -> Issues:
+        """Show concise issues for the selected repository, excluding pull requests."""
+        return forge.list_issues(self.resolve(project), state, limit)
 
     def context_summary(self, project: str | None = None) -> ContextSummary:
         """Return a bounded live project summary suitable for agent context recovery."""
