@@ -62,3 +62,5 @@ jobs:
 # Revalidate after integrating AST references and fixing supervisor ownership.
 
 # Validate documented inspection and repair commands.
+
+# Validate continuous process lifecycle and enforce comments without rewriting code.

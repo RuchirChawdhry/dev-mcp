@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -213,3 +214,35 @@ def test_service_unit_dry_run(service, binary, tmp_path, monkeypatch):
     assert "ExecStart=" in text and "service" in text and "Restart=on-failure" in text
     assert str(service.registry.path) in text
     assert not service_manager.install(binary, start=False).changed
+
+
+# Keep the supervisor alive across edits and prove workers publish new results automatically.
+def test_continuous_service_refresh(service, git_project, binary):
+    if sys.platform != "linux":
+        pytest.skip("POSIX service process lifecycle")
+    command = [
+        sys.executable, "-m", "dev_mcp", "service", "run", "--indexer", binary,
+        "--root", str(git_project.parent), "--interval", "5",
+    ]
+    # Wait for observable state instead of relying on a fixed startup delay.
+    def await_symbol(name):
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            assert child.poll() is None
+            if service.index.active() and service.search_symbols(
+                str(git_project), name, refresh_index=False
+            ).hits:
+                return
+            time.sleep(0.2)
+        pytest.fail("Continuous service did not publish " + name)
+
+    with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as child:
+        try:
+            await_symbol("indexed")
+            (git_project / "logic.py").write_text("def continuous_edit(): pass\n", encoding="utf-8")
+            await_symbol("continuous_edit")
+            assert not service.search_symbols(str(git_project), "indexed", refresh_index=False).hits
+        finally:
+            child.terminate()
+            child.wait(timeout=30)
+    assert not status(service).active
