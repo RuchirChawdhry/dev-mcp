@@ -147,6 +147,10 @@ class DevelopmentService:
         requested = self.executions.cancel(resolved.id, execution_id)
         return CancellationResult(project_id=resolved.id, execution_id=execution_id, requested=requested)
 
+    def task_results(self, project: str, limit: int = 20) -> list[ExecutionResult]:
+        """Return bounded persisted task execution results for this project."""
+        return self.executions.list(self.resolve(project).id, limit)
+
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""
         return git_status(self.resolve(project))

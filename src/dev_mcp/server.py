@@ -1,4 +1,8 @@
+import asyncio
+
 from fastmcp import FastMCP
+
+from .models import ExecutionResult
 
 from .service import DevelopmentService
 
@@ -23,9 +27,18 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         service.project_capabilities,
         service.project_structure,
         service.list_tasks,
+        service.inspect_task,
+        service.running_tasks,
+        service.cancel_task,
+        service.task_results,
         service.git_status,
         service.doctor,
         service.context_summary,
     ):
         server.tool(method)
+    @server.tool
+    async def run_task(project: str, task: str, timeout: int = 300, args: list[str] | None = None) -> ExecutionResult:
+        """Run a public Task in a user-trusted project; cancellation is a separate operation."""
+        return await asyncio.to_thread(service.run_task, project, task, timeout, args)
+
     return server

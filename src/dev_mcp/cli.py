@@ -125,6 +125,35 @@ def list_tasks(project: str | None = None, *, json: bool = False):
     invoke(DevelopmentService.list_tasks, json, project)
 
 
+@tasks.command(name="inspect")
+def inspect_task(project: str, task: str, *, json: bool = False):
+    invoke(DevelopmentService.inspect_task, json, project, task)
+
+
+@tasks.command(name="run")
+def run_task(project: str, task: str, *, args: list[str] | None = None, timeout: int = 300, json: bool = False):
+    result = invoke(DevelopmentService.run_task, json, project, task, timeout, args)
+    if result.state != "succeeded":
+        raise SystemExit(1)
+
+
+@tasks.command(name="running")
+def running_tasks(project: str, *, limit: int = 20, json: bool = False):
+    invoke(DevelopmentService.running_tasks, json, project, limit)
+
+
+@tasks.command(name="cancel")
+def cancel_task(project: str, execution_id: str, *, json: bool = False):
+    result = invoke(DevelopmentService.cancel_task, json, project, execution_id)
+    if not result.requested:
+        raise SystemExit(1)
+
+
+@tasks.command(name="results")
+def task_results(project: str, *, limit: int = 20, json: bool = False):
+    invoke(DevelopmentService.task_results, json, project, limit)
+
+
 @git.command(name="status")
 def git_status(project: str | None = None, *, json: bool = False):
     """Inspect working-tree status."""
