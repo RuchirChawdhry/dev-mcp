@@ -10,6 +10,9 @@ from .models import DiscoveryResult, GitIdentity, Project
 MARKERS = (
     PROJECT_CONFIG,
     ".copier-answers.yml",
+    ".copier-answers.yaml",
+    "copier.yml",
+    "copier.yaml",
     "Taskfile.yml",
     "Taskfile.yaml",
     "taskfile.yml",
@@ -127,7 +130,11 @@ def inspect_project(root: Path) -> Project:
     }.items():
         if marker in found:
             stacks.add(stack)
-    answers_path = root / ".copier-answers.yml"
+    answers_path = root / (config.copier_answers_file or ".copier-answers.yml")
+    if not answers_path.is_file() and not config.copier_answers_file:
+        answers_path = root / ".copier-answers.yaml"
+    if not answers_path.resolve().is_relative_to(root):
+        raise ValueError("Copier answers path escapes project")
     answers = read_yaml(answers_path) if answers_path.is_file() else {}
     if not isinstance(answers, dict):
         raise ValueError(f"Expected YAML mapping in {answers_path}")
@@ -141,7 +148,7 @@ def inspect_project(root: Path) -> Project:
         template_source=answers.get("_src_path"),
         template_version=answers.get("_commit"),
         features={
-            k: v for k, v in answers.items() if k.startswith("enable_") and isinstance(v, bool)
+            k: v for k, v in answers.items() if isinstance(k, str) and k.startswith("enable_") and isinstance(v, bool)
         },
         documentation=config.documentation,
     )

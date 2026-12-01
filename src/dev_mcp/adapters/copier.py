@@ -1,0 +1,207 @@
+"""Inspect Copier metadata without executing Copier, Jinja, hooks or migrations."""
+
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit, urlunsplit
+
+from ruamel.yaml import YAML
+
+from ..adapter_models import AdapterCapability
+from ..config import load_project
+from ..copier_models import Provenance
+from ..models import Project
+
+CONFIG_NAMES = ("copier.yml", "copier.yaml")
+MAX_DOC = 1024 * 1024
+MAX_FILES = 10000
+DOCS = "https://copier.readthedocs.io/en/stable/"
+SENSITIVE = re.compile(r"secret|password|passwd|token|credential|api.?key|private.?key|auth|connection.?string", re.I)
+
+
+def relative_path(value: str) -> str:
+    if not isinstance(value, str) or not value or "\\" in value or "\0" in value:
+        raise ValueError("Expected a workspace-relative path")
+    path = PurePosixPath(value)
+    if path.is_absolute() or ".." in path.parts or ":" in value:
+        raise ValueError("Path escapes the selected directory")
+    return path.as_posix()
+
+
+def safe_file(root: Path, value: str) -> Path:
+    path = root / relative_path(value)
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root) or resolved != path:
+        raise ValueError("Symlink or path outside selected directory")
+    return path
+
+
+def small_read(path: Path, limit: int = MAX_DOC) -> bytes:
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("File exceeds inspection size limit")
+    return data
+
+
+def yaml_mapping(raw: bytes) -> dict:
+    parser = YAML(typ="safe")
+    parser.allow_duplicate_keys = False
+    result = {}
+    for doc in parser.load_all(raw.decode("utf-8-sig")):
+        if doc is None:
+            continue
+        if not isinstance(doc, dict) or not all(isinstance(key, str) for key in doc):
+            raise ValueError("Copier YAML must contain string-key mappings")
+        for key, value in doc.items():
+            if key in {"_exclude", "_skip_if_exists", "_jinja_extensions", "_secret_questions"} and isinstance(result.get(key), list) and isinstance(value, list):
+                result[key] += value
+            else:
+                result[key] = value
+    return result
+
+
+def source_display(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    if "://" in value:
+        try:
+            parts = urlsplit(value)
+            host = parts.hostname
+            if not host:
+                return "[source omitted]"
+            if ":" in host:
+                host = f"[{host}]"
+            port = f":{parts.port}" if parts.port else ""
+            return urlunsplit((parts.scheme, host + port, parts.path, "", ""))
+        except ValueError:
+            return "[source omitted]"
+    return value[:500]
+
+
+def answers(project: Project) -> tuple[str | None, dict]:
+    config = load_project(project.root)
+    value = config.copier_answers_file or ".copier-answers.yml"
+    path = safe_file(project.root, value)
+    if not path.is_file() and not config.copier_answers_file:
+        alternate = safe_file(project.root, ".copier-answers.yaml")
+        if alternate.is_file():
+            path = alternate
+    if not path.is_file():
+        return None, {}
+    return path.relative_to(project.root).as_posix(), yaml_mapping(small_read(path))
+
+
+def template_root(project: Project, template: str | None = None) -> Path | None:
+    configured = template or load_project(project.root).copier_template
+    if configured:
+        path = Path(configured).expanduser()
+        path = (project.root / path).resolve(strict=True)
+        if not path.is_dir():
+            raise ValueError("Template must be an existing local directory")
+        return path
+    if any((project.root / name).is_file() for name in CONFIG_NAMES):
+        return project.root
+    return None
+
+
+def git(root: Path, *args: str, required: bool = True) -> bytes | None:
+    executable = shutil.which("git")
+    if executable is None:
+        if required:
+            raise ValueError("Git is required for local template version inspection")
+        return None
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
+    try:
+        proc = subprocess.run([executable, "--no-optional-locks", "-c", "core.fsmonitor=false",
+            "-c", "protocol.allow=never", "-C", str(root), *args], env=env,
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        if required:
+            raise ValueError("Local Git inspection failed") from None
+        return None
+    if proc.returncode:
+        if required:
+            raise ValueError("Local Git object or reference is unavailable")
+        return None
+    return proc.stdout
+
+
+def revision(root: Path, ref: str) -> str | None:
+    if not isinstance(ref, str) or not ref or len(ref) > 200 or ref.startswith("-") or not re.fullmatch(r"[A-Za-z0-9._/+~-]+", ref):
+        return None
+    output = git(root, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}", required=False)
+    return output.decode("ascii").strip() if output else None
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    root: Path
+    commit: str | None = None
+
+    def read(self, path: str, limit: int = MAX_DOC) -> bytes:
+        path = relative_path(path)
+        if self.commit is None:
+            return small_read(safe_file(self.root, path), limit)
+        obj = f"{self.commit}:{path}"
+        size = git(self.root, "cat-file", "-s", obj)
+        if int(size) > limit:
+            raise ValueError("Git blob exceeds inspection size limit")
+        return git(self.root, "cat-file", "blob", obj)
+
+    def config(self) -> tuple[str, dict]:
+        for name in CONFIG_NAMES:
+            if self.commit is None and not (self.root / name).is_file():
+                continue
+            if self.commit and git(self.root, "cat-file", "-e", f"{self.commit}:{name}", required=False) is None:
+                continue
+            try:
+                return name, yaml_mapping(self.read(name))
+            except Exception as exc:
+                raise ValueError(f"Cannot statically parse {name}: {type(exc).__name__}; YAML includes or custom tags require manual review") from None
+        raise ValueError("Local template has no copier.yml or copier.yaml at selected revision")
+
+
+def provenance(project: Project, template: str | None = None) -> Provenance:
+    file, data = answers(project)
+    root = template_root(project, template)
+    source = source_display(data.get("_src_path"))
+    ref = data.get("_commit")
+    result = Provenance(project_id=project.id, kind="generated" if file else "template" if root == project.root else "unknown",
+        answers_file=file, source=source, recorded_ref=ref if isinstance(ref, str) else None,
+        local_template=str(root) if root else None)
+    if root:
+        result.config_file = next((name for name in CONFIG_NAMES if (root / name).is_file()), None)
+    if file and not root:
+        result.warnings.append("No local template selected; supply template or configure copier_template. No remote lookup performed.")
+    if file and (not source or not result.recorded_ref):
+        result.warnings.append("Incomplete recorded Copier provenance")
+    return result
+
+
+def snapshot(project: Project, template: str | None = None, ref: str | None = None) -> Snapshot:
+    root = template_root(project, template)
+    if root is None:
+        raise ValueError("Select an existing local template with template or copier_template")
+    _, data = answers(project)
+    chosen = ref or data.get("_commit")
+    if chosen:
+        commit = revision(root, chosen)
+        if commit is None:
+            raise ValueError("Requested template revision not available locally; refusing to substitute current files")
+        return Snapshot(root, commit)
+    return Snapshot(root)
+
+
+class CopierAdapter:
+    def capability(self, project: Project) -> AdapterCapability | None:
+        file, _ = answers(project)
+        if file or any((project.root / name).is_file() for name in CONFIG_NAMES):
+            return AdapterCapability(name="copier", operations=["template_origin", "template_answers", "template_status",
+                "template_compare", "template_dependencies", "template_docs", "template_doctor",
+                "plan_generation", "plan_update"], evidence=[file or "Copier configuration"])
+        return None
