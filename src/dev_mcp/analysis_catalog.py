@@ -38,11 +38,21 @@ def report(service, selector, path=None, limit=100):
             "WHERE f.project_id=? AND (? IS NULL OR f.path=?) ORDER BY f.path LIMIT ?",
             (project.id, path, path, limit + 1),
         ).fetchall()
-    return AnalysisInventory(project_id=project.id, truncated=len(rows)>limit, files=[
-        FileAnalysis(path=row[0], language=row[1], state=row[2] or "not queued",
-                     detail=row[3] or "", engine=row[4], payload=json.loads(row[5]) if path and row[5] else None)
-        for row in rows[:limit]
-    ])
+    return AnalysisInventory(
+        project_id=project.id,
+        truncated=len(rows) > limit,
+        files=[
+            FileAnalysis(
+                path=row[0],
+                language=row[1],
+                state=row[2] or "not queued",
+                detail=row[3] or "",
+                engine=row[4],
+                payload=json.loads(row[5]) if path and row[5] else None,
+            )
+            for row in rows[:limit]
+        ],
+    )
 
 
 # Retry supported file engines and opted-in graph jobs without touching source files.
@@ -56,6 +66,9 @@ def retry(service, selector):
             "AND language IN (" + ",".join("?" for _ in languages) + ")",
             (time.time(), project.id, *languages),
         ).rowcount
-        count += db.execute("UPDATE project_analysis SET state='queued',updated_at=?,detail='' "
-                            "WHERE project_id=? AND state='failed'", (time.time(), project.id)).rowcount
-    return AnalysisInventory(project_id=project.id,requeued=count)
+        count += db.execute(
+            "UPDATE project_analysis SET state='queued',updated_at=?,detail='' "
+            "WHERE project_id=? AND state='failed'",
+            (time.time(), project.id),
+        ).rowcount
+    return AnalysisInventory(project_id=project.id, requeued=count)
