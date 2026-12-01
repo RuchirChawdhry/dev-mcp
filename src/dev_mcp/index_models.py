@@ -75,3 +75,20 @@ class SymbolSearch(Model):
     hits: list[SymbolHit] = Field(default_factory=list)
     truncated: bool = False
     warnings: list[str] = Field(default_factory=list)
+
+
+class ReferenceHit(Model):
+    project_id: str
+    path: str
+    line: int
+    snippet: str
+    test_name: str | None = None
+
+
+class ReferenceSearch(Model):
+    identifier: str
+    project_ids: list[str] = Field(default_factory=list)
+    hits: list[ReferenceHit] = Field(default_factory=list)
+    truncated: bool = False
+    method: Literal["lexical"] = "lexical"
+    warnings: list[str] = Field(default_factory=list)

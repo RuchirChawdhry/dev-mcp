@@ -2,7 +2,7 @@
 
 import re
 
-from .index_models import CodeHit, CodeSearch, SymbolHit, SymbolSearch
+from .index_models import CodeHit, CodeSearch, ReferenceHit, ReferenceSearch, SymbolHit, SymbolSearch
 from .index_store import IndexStore
 from .registry import Registry
 
@@ -86,4 +86,36 @@ def symbol_search(store: IndexStore, project_ids: list[str], query: str, kind: s
         ).fetchall()
     result.truncated = len(rows) > limit
     result.hits = [SymbolHit.model_validate(dict(row)) for row in rows[:limit]]
+    return result
+
+
+MAX_REFERENCE_CHUNKS = 1000
+
+
+def references(store: IndexStore, project_id: str, identifier: str, limit: int = 50,
+               tests_only: bool = False) -> ReferenceSearch:
+    validate_limit(limit)
+    if len(identifier) > 150 or not re.fullmatch(r"[\w$]+", identifier) or not re.search(r"[^\W_]", identifier):
+        raise ValueError("Use one literal identifier")
+    # FTS is a candidate generator; exact token boundaries are checked on each source line.
+    expression = fts_query(identifier)
+    pattern = re.compile(r"(?<![\w$])" + re.escape(identifier) + r"(?![\w$])")
+    result = ReferenceSearch(identifier=identifier, project_ids=[project_id])
+    result.warnings.append("Lexical matches, including declarations, comments and strings; not semantic references.")
+    with store.connect() as db:
+        rows = db.execute(
+            "SELECT f.id,f.path,c.line,c.text FROM code_fts JOIN chunks c ON c.id=code_fts.rowid "
+            "JOIN files f ON f.id=c.file_id WHERE code_fts MATCH ? AND f.project_id=? "
+            "ORDER BY f.path,c.line LIMIT ?", (expression, project_id, MAX_REFERENCE_CHUNKS + 1),
+        ).fetchall()
+        result.truncated = len(rows) > MAX_REFERENCE_CHUNKS
+        for row in rows[:MAX_REFERENCE_CHUNKS]:
+            for offset, raw in enumerate(row["text"].splitlines()):
+                if not pattern.search(raw):
+                    continue
+                if len(result.hits) >= limit:
+                    result.truncated = True
+                    return result
+                result.hits.append(ReferenceHit(project_id=project_id, path=row["path"],
+                    line=row["line"] + offset, snippet=raw.strip()[:400]))
     return result
