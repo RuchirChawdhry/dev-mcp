@@ -752,7 +752,7 @@ def service_run(*, indexer: str | None = None, js_worker: str | None = None,
 
 # Show central catalog and queue state.
 @service_app.command(name="status")
-def service_status(*, json: bool = False):
+def background_status(*, json: bool = False):
     from .background import status
     invoke(status, json)
 

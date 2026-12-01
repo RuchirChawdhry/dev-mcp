@@ -335,17 +335,19 @@ class DevelopmentService:
             raise ValueError("Background catalog is already active")
         return watch_index(self.index, self.resolve(project), seconds)
 
+    # Avoid on-demand parsing when the catalog is maintained by the service.
     def _search_project(self, selector: str, refresh_index: bool) -> tuple[Project, list[str]]:
         project = self.resolve(selector)
+        background = self.index.active()
         stats = (
             refresh(self.index, project).stats
-            if refresh_index
+            if refresh_index and not background
             else index_stats(self.index, project, live=False)
         )
         warnings = list(stats.warnings)
         if background:
             with self.index.connect() as db:
-                jobs = dict(db.execute("SELECT j.state,count(*) FROM analysis_jobs j JOIN files f ON f.id=j.file_id WHERE f.project_id=? GROUP BY j.state", (resolved.id,)))
+                jobs = dict(db.execute("SELECT j.state,count(*) FROM analysis_jobs j JOIN files f ON f.id=j.file_id WHERE f.project_id=? GROUP BY j.state", (project.id,)))
             if jobs.get("queued", 0) or jobs.get("running", 0):
                 warnings.append("AST analysis is still in progress")
             if jobs.get("failed", 0) or jobs.get("unsupported", 0):

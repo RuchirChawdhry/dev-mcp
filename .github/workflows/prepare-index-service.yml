@@ -50,3 +50,5 @@ jobs:
         env:
           DEV_MCP_TEST_INDEXER: ${{ runner.temp }}/dev-mcp-indexer
         run: uv run --locked pytest tests/test_background.py tests/test_index.py tests/test_mcp.py -q -rs
+
+# Revalidate after integrating AST references and fixing supervisor ownership.

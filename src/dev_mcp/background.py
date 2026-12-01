@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 
 from platformdirs import user_data_path
 
@@ -141,8 +141,7 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
     service = DevelopmentService()
     binary = indexer_path(indexer)
     js_worker = js_path(js_worker)
-    if service.index.active():
-        raise ValueError("A catalog service already owns this database")
+
     stop = Event()
     workers = {}
     # Keep signal handling limited to the supervisor; children are stopped in finally.
@@ -150,9 +149,22 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
     def shutdown(_signal, _frame):
         stop.set()
 
+    with service.index.connect(write=True) as db:
+        row = db.execute("SELECT heartbeat FROM service_state WHERE name='catalog'").fetchone()
+        if row and time.time() - row[0] < 120:
+            raise ValueError("A catalog service already owns this database")
+        db.execute("INSERT OR REPLACE INTO service_state VALUES('catalog',?,'starting')", (time.time(),))
+
+    # Keep the ownership lease alive even during long catalog cycles.
+    def pulse():
+        while not stop.wait(10):
+            with service.index.connect(write=True) as db:
+                db.execute("UPDATE service_state SET heartbeat=? WHERE name='catalog'", (time.time(),))
+
     old_handlers = {sig: signal.signal(sig, shutdown) for sig in (signal.SIGINT, signal.SIGTERM)}
+    thread = Thread(target=pulse, daemon=True)
+    thread.start()
     try:
-        heartbeat(service, "starting")
         while not stop.is_set():
             ok = catalog_once(service, binary, roots)
             for language in LANGUAGES:
@@ -163,9 +175,11 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
                 failed = [child.wait(timeout=600) for child in workers.values()]
                 if not ok or any(failed):
                     raise RuntimeError("One or more catalog/worker processes failed")
-                return status(service)
+                break
             stop.wait(interval)
     finally:
+        stop.set()
+        thread.join(timeout=35)
         for child in workers.values():
             if child.poll() is None:
                 child.terminate()
@@ -179,6 +193,8 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
             db.execute("DELETE FROM service_state WHERE name='catalog'")
         for sig, handler in old_handlers.items():
             signal.signal(sig, handler)
+    if once:
+        return status(service)
 
 
 # Build and install only Dev MCP's own Go and JS worker dependencies.
