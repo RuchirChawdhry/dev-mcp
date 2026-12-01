@@ -5,8 +5,9 @@ import sqlite3
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 
-from ..adapter_models import AdapterCapability, DatabaseInventory, DatabaseLocation, DatabaseObject, DatabaseSchema, DatabaseTable
+from ..adapter_models import AdapterCapability, DatabaseInventory, DatabaseLocation, DatabaseObject, DatabaseSchema, DatabaseStatus, DatabaseTable
 from ..config import load_project
 from ..models import Project
 from .common import local_path, python_trees, call_name, literal
@@ -131,4 +132,28 @@ def database_schema(project: Project, database: str | None = None, table: str | 
             item.columns = item.columns[:200]
             item.foreign_keys = item.foreign_keys[:200]
             result.tables.append(item)
+    return result
+
+
+def database_status(project: Project, database: str | None = None,
+                    integrity: Literal["none", "quick", "full"] = "none") -> DatabaseStatus:
+    if integrity not in {"none", "quick", "full"}:
+        raise ValueError("Invalid integrity mode")
+    path = database_path(project, database)
+    result = DatabaseStatus(project_id=project.id, path=path.relative_to(project.root).as_posix(),
+        size_bytes=path.stat().st_size, integrity_mode=integrity)
+    wal = Path(str(path) + "-wal")
+    if wal.is_file() and wal.resolve().is_relative_to(project.root):
+        result.wal_bytes = wal.stat().st_size
+    try:
+        with open_database(path) as connection:
+            for name in ("journal_mode", "user_version", "page_size", "page_count", "freelist_count"):
+                result.statistics[name] = connection.execute("PRAGMA " + name).fetchone()[0]
+            if integrity != "none":
+                pragma = "quick_check" if integrity == "quick" else "integrity_check"
+                result.integrity = [str(row[0])[:300] for row in connection.execute("PRAGMA " + pragma + "(20)")]
+                result.healthy = result.integrity == ["ok"]
+    except sqlite3.DatabaseError as exc:
+        result.warnings.append(f"SQLite inspection incomplete: {exc}")
+        result.healthy = None
     return result

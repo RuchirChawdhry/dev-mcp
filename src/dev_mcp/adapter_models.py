@@ -164,3 +164,13 @@ class DatabaseSchema(AdapterResult):
     path: str
     objects: list[DatabaseObject] = Field(default_factory=list)
     tables: list[DatabaseTable] = Field(default_factory=list)
+
+
+class DatabaseStatus(AdapterResult):
+    path: str
+    size_bytes: int
+    wal_bytes: int = 0
+    statistics: dict[str, int | str] = Field(default_factory=dict)
+    integrity_mode: Literal["none", "quick", "full"] = "none"
+    integrity: list[str] = Field(default_factory=list)
+    healthy: bool | None = None
