@@ -207,3 +207,30 @@ def task_sections(task: str, hits) -> list[ContextSection]:
         sections.append(ContextSection(name="task_locations", text="Lexical source candidates (verify before editing): " +
             ", ".join(locations[:12])))
     return sections
+
+
+def render_context(project: Project, profile: Profile, sections: list[ContextSection],
+                   budget: int, target: str | None = None) -> AgentContext:
+    if not 256 <= budget <= 16000:
+        raise ValueError("Token budget must be 256–16000")
+    result = AgentContext(project_id=project.id, profile=profile, budget_tokens=budget, target=target)
+    # UTF-8 bytes are a deliberately conservative content budget for byte-level tokenizers.
+    # No model-specific tokenizer or network dependency. Transport framing is excluded.
+    for section in sections:
+        text = redact(section.text.strip())
+        candidate = ("\n\n" if result.text else "") + text
+        if len((result.text + candidate).encode("utf-8")) <= budget:
+            result.text += candidate
+            result.included.append(section.name)
+        else:
+            remaining = budget - len(result.text.encode("utf-8")) - (2 if result.text else 0)
+            if remaining >= 80 and section.name in {"identity", "boundary", "task", "state", "tools", "snapshot"}:
+                clipped = text.encode("utf-8")[:remaining - 3].decode("utf-8", errors="ignore").rsplit(" ", 1)[0]
+                if clipped:
+                    result.text += ("\n\n" if result.text else "") + clipped + "..."
+                    result.included.append(section.name + ":partial")
+            result.omitted.append(section.name)
+    result.token_upper_bound = len(result.text.encode("utf-8"))
+    result.truncated = bool(result.omitted)
+    result.warnings.append("UTF-8 byte count is a conservative content-token budget, not a model-specific token count; transport overhead excluded.")
+    return result
