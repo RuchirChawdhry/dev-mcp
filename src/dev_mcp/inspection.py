@@ -3,44 +3,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .config import load_project, read_yaml
+from .config import load_project
 from .discovery import SKIP
-from .models import Capabilities, GitChange, GitStatus, Project, Structure, TaskInfo, TaskInventory
+from .models import Capabilities, GitChange, GitStatus, Project, Structure
+from .taskfiles import list_tasks
 
-TASKFILES = ("Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml")
 OPERATIONS = ("setup", "doctor", "build", "test", "check", "lint", "format", "dev", "screenshots")
-
-
-def list_tasks(project: Project) -> TaskInventory:
-    """Read literal task declarations, without running Task or expanding templates."""
-    inventory = TaskInventory(project_id=project.id)
-    path = next((project.root / name for name in TASKFILES if (project.root / name).is_file()), None)
-    if path is None:
-        return inventory
-    inventory.source = path.name
-    data = read_yaml(path)
-    if not isinstance(data, dict):
-        raise ValueError("Taskfile must contain a mapping")
-    includes = data.get("includes", {})
-    if isinstance(includes, dict):
-        inventory.includes = sorted(str(key) for key in includes)
-    if inventory.includes:
-        inventory.warnings.append("Included and computed tasks are not expanded in v0.1")
-    tasks = data.get("tasks", {})
-    if not isinstance(tasks, dict):
-        raise ValueError("Taskfile tasks must contain a mapping")
-    for name, value in tasks.items():
-        metadata = value if isinstance(value, dict) else {}
-        description = metadata.get("desc", "")
-        inventory.tasks.append(
-            TaskInfo(
-                name=str(name),
-                description=description if isinstance(description, str) else "",
-                internal=metadata.get("internal") is True,
-            )
-        )
-    inventory.tasks.sort(key=lambda task: task.name)
-    return inventory
 
 
 def capabilities(project: Project) -> Capabilities:

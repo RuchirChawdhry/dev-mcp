@@ -53,6 +53,8 @@ class TaskInfo(Model):
     name: str
     description: str = ""
     internal: bool = False
+    source: str | None = None
+    aliases: list[str] = Field(default_factory=list)
 
 
 class TaskInventory(Model):
@@ -60,6 +62,7 @@ class TaskInventory(Model):
     source: str | None = None
     tasks: list[TaskInfo] = Field(default_factory=list)
     includes: list[str] = Field(default_factory=list)
+    truncated: bool = False
     warnings: list[str] = Field(default_factory=list)
 
 

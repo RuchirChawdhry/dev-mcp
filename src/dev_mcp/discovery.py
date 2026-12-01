@@ -9,7 +9,8 @@ from .models import DiscoveryResult, GitIdentity, Project
 
 MARKERS = (
     PROJECT_CONFIG, ".copier-answers.yml", "Taskfile.yml", "Taskfile.yaml",
-    "taskfile.yml", "taskfile.yaml", "pyproject.toml", "package.json",
+    "taskfile.yml", "taskfile.yaml", "Taskfile.dist.yml", "Taskfile.dist.yaml",
+    "taskfile.dist.yml", "taskfile.dist.yaml", "pyproject.toml", "package.json",
     "CMakeLists.txt", "Cargo.toml", "build.gradle", "build.gradle.kts",
     "go.mod", "pom.xml", "Justfile", "justfile", ".git",
 )
