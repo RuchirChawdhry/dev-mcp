@@ -196,6 +196,9 @@ def snapshot(project: Project, template: str | None = None, ref: str | None = No
     _, data = answers(project)
     chosen = ref or data.get("_commit")
     if chosen:
+        top = git(root, "rev-parse", "--show-toplevel", required=False)
+        if not top or Path(os.fsdecode(top).strip()).resolve() != root:
+            raise ValueError("Template must be the root of its local Git checkout")
         commit = revision(root, chosen)
         if commit is None:
             raise ValueError("Requested template revision not available locally; refusing to substitute current files")
@@ -705,7 +708,7 @@ def plan_update(project: Project, template: str | None = None, ref: str | None =
     if not ref and versions.update != "available":
         result.checks.append(CompatibilityCheck(name="update", status="error",
             detail="No confirmed newer local stable release; select a target explicitly for review"))
-    if chosen:
+    if chosen and origin.local_template:
         doctor = template_doctor(project, template, chosen)
         result.checks.extend(doctor.checks)
         if origin.local_template and not revision(Path(origin.local_template), chosen):
