@@ -74,3 +74,12 @@ def search_packages(ecosystem: Ecosystem, query: str, limit: int = 10) -> Packag
 def package_dependencies(ecosystem: Ecosystem, package: str) -> PackageResult:
     """Return direct declared dependencies, never a resolved installation graph."""
     return inspect_package(ecosystem, "dependencies", package)
+
+
+def package_documentation(ecosystem: Ecosystem, package: str) -> PackageResult:
+    """Return declared reference links without following them."""
+    result = inspect_package(ecosystem, "documentation", package)
+    if result.status == "ok" and not result.links:
+        result.status = "partial"
+        result.warnings.append("No documentation or project URLs declared in available metadata")
+    return result
