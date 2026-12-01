@@ -3,6 +3,7 @@
 import argparse
 import ast
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -99,6 +100,8 @@ def analyze(language, path, text, js_worker=None):
     if language in {"c", "cpp"}:
         return cpp_analysis(text, language)
     if language == "powershell":
+        if re.search(r"(?im)\busing\s+module\b|#requires[^\r\n]*-modules?\b", text):
+            raise NotImplementedError("Module-loading parse directives require explicit review")
         executable = shutil.which("pwsh")
         if not executable:
             raise FileNotFoundError("PowerShell not installed")
@@ -130,19 +133,20 @@ def claim(store, worker):
         ).fetchone()
         if not row:
             return None
+        lease = time.time()
         db.execute("UPDATE analysis_jobs SET state='running',updated_at=? WHERE file_id=?",
-                   (time.time(), row["file_id"]))
+                   (lease, row["file_id"]))
         text = "\n".join(chunk[0] for chunk in db.execute(
             "SELECT text FROM chunks WHERE file_id=? ORDER BY line", (row["file_id"],)))
-        return dict(row), text
+        return {**dict(row), "lease": lease}, text
 
 
 # Publish only if the catalog still points at the analyzed digest.
 def publish(store, job, state, detail="", result=None):
     with store.connect(write=True) as db:
-        live = db.execute("SELECT digest FROM analysis_jobs WHERE file_id=?",
+        live = db.execute("SELECT digest,state,updated_at FROM analysis_jobs WHERE file_id=?",
                           (job["file_id"],)).fetchone()
-        if not live or live[0] != job["digest"]:
+        if not live or tuple(live) != (job["digest"], "running", job["lease"]):
             return False
         if result is not None:
             from .index_models import Symbol

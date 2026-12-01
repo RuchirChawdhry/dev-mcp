@@ -141,6 +141,8 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
     service = DevelopmentService()
     binary = indexer_path(indexer)
     js_worker = js_path(js_worker)
+    if service.index.active():
+        raise ValueError("A catalog service already owns this database")
     stop = Event()
     workers = {}
     # Keep signal handling limited to the supervisor; children are stopped in finally.

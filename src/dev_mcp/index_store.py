@@ -104,6 +104,8 @@ class IndexStore:
             ).fetchone():
                 tables = {row[0] for row in db.execute("SELECT name FROM legacy_index.sqlite_master")}
                 if {"indexed_projects", "files", "chunks", "symbols"} <= tables:
+                    if db.execute("SELECT 1 FROM indexed_projects LIMIT 1").fetchone():
+                        raise ValueError("Central index already populated; preserve legacy index for manual migration")
                     for table in ("indexed_projects", "files", "chunks", "symbols"):
                         db.execute(f"INSERT OR IGNORE INTO main.{table} SELECT * FROM legacy_index.{table}")
                     db.execute("INSERT INTO index_migrations VALUES('legacy-index-v1')")

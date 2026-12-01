@@ -144,7 +144,7 @@ func previous(db *sql.DB,id string)(map[string]signature,error){
 }
 
 // Replace file content and queue analysis in the same transaction.
-func writeSource(tx *sql.Tx,id string,s source,force bool)error{
+func writeSource(tx *sql.Tx,id string,s source)error{
  var fileID int64
  err:=tx.QueryRow("INSERT INTO files(project_id,path,mtime_ns,size,digest,language) VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,path) DO UPDATE SET mtime_ns=excluded.mtime_ns,size=excluded.size,digest=excluded.digest,language=excluded.language RETURNING id",id,s.Path,s.Mtime,s.Size,s.Digest,s.Language).Scan(&fileID)
  if err!=nil{return err}
@@ -167,7 +167,7 @@ func catalog(db *sql.DB,p project)(result,error){
  paths,err:=gitFiles(p.Root);if err!=nil{return out,err}
  old,err:=previous(db,p.ID);if err!=nil{return out,err}
  patterns:=[]*regexp.Regexp{}
- for _,e:=range p.Exclude{patterns=append(patterns,pattern(e))}
+ for _,e:=range p.Exclude{if strings.Contains(e,"["){return out,fmt.Errorf("character-class exclusions require migration to * or ?; refusing to index")};patterns=append(patterns,pattern(e))}
  seen:=map[string]bool{};changed:=[]source{};remove:=[]int64{};metadata:=[]source{};total:=int64(0);count:=0
  for pos,name:=range paths{
   if pos>=100000 || count>=maxFiles{out.Complete=false;break}
@@ -196,7 +196,7 @@ func catalog(db *sql.DB,p project)(result,error){
  if _,err=tx.Exec("INSERT INTO indexed_projects VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET root=excluded.root,indexed_at=excluded.indexed_at,complete=excluded.complete,skipped=excluded.skipped,warnings=excluded.warnings",p.ID,p.Root,now,out.Complete,out.Skipped,warnings);err!=nil{return out,err}
  for _,id:=range remove{if _,err=tx.Exec("DELETE FROM files WHERE id=? AND project_id=?",id,p.ID);err!=nil{return out,err};out.Deleted++}
  for _,s:=range metadata{if _,err=tx.Exec("UPDATE files SET mtime_ns=?,size=? WHERE project_id=? AND path=?",s.Mtime,s.Size,p.ID,s.Path);err!=nil{return out,err}}
- for _,s:=range changed{if err=writeSource(tx,p.ID,s,p.Force);err!=nil{return out,err}}
+ for _,s:=range changed{if err=writeSource(tx,p.ID,s);err!=nil{return out,err}}
  // Enqueue migrated and offline-indexed files that have no worker result yet.
  if _,err=tx.Exec("INSERT OR IGNORE INTO analysis_jobs(file_id,digest,language,state,updated_at) SELECT id,digest,language,'queued',? FROM files WHERE project_id=?",now,p.ID);err!=nil{return out,err}
  return out,tx.Commit()
