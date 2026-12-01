@@ -1,6 +1,10 @@
 import asyncio
+import os
+import sys
 
 from fastmcp import Client
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 from dev_mcp.server import create_server
 
@@ -22,3 +26,28 @@ def test_mcp_shared_services(service, make_project):
             assert expected.name in str(result)
 
     asyncio.run(verify())
+
+
+def test_standalone_stdio_transport(service, make_project):
+    root = make_project("stdio")
+    registered = service.register_project(str(root))
+
+    async def verify():
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "dev_mcp", "serve"],
+            env=dict(os.environ),
+        )
+        async with stdio_client(params) as (reader, writer):
+            async with ClientSession(reader, writer) as session:
+                await session.initialize()
+                listed = await session.list_tools()
+                assert "project_context" in {tool.name for tool in listed.tools}
+                response = await session.call_tool(
+                    "project_context", {"project": registered.id}
+                )
+                assert not response.isError
+                assert registered.id in str(response)
+                assert registered.name in str(response)
+
+    asyncio.run(asyncio.wait_for(verify(), timeout=45))
