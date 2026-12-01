@@ -12,7 +12,7 @@ from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import Provenance
+from ..copier_models import AnswerInventory, Provenance, Question
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -205,3 +205,52 @@ class CopierAdapter:
                 "template_compare", "template_dependencies", "template_docs", "template_doctor",
                 "plan_generation", "plan_update"], evidence=[file or "Copier configuration"])
         return None
+
+
+def dynamic(value) -> bool:
+    return isinstance(value, str) and any(mark in value for mark in ("{{", "{%", "{#"))
+
+
+def safe_value(value):
+    if isinstance(value, str):
+        if "://" in value or "token=" in value.lower() or len(value) > 200:
+            return "[omitted]"
+        return value
+    return value if isinstance(value, (bool, int, float)) else None
+
+
+def questions(project: Project, template: str | None = None, ref: str | None = None) -> AnswerInventory:
+    origin = provenance(project, template)
+    _, data = answers(project)
+    result = AnswerInventory(project_id=project.id, provenance=origin)
+    definitions = {}
+    secret_names = set()
+    if origin.local_template:
+        try:
+            _, definitions = snapshot(project, template, ref).config()
+            result.schema_available = True
+            secret_names = set(definitions.get("_secret_questions") or [])
+        except (ValueError, TypeError, OSError) as exc:
+            result.warnings.append(str(exc))
+    keys = sorted({key for key in (*definitions, *data) if not key.startswith("_")})
+    result.answer_keys = [key for key in keys if key in data][:200]
+    for key in keys[:200]:
+        raw = definitions.get(key)
+        definition = raw if isinstance(raw, dict) else {"default": raw} if key in definitions else {}
+        secret = bool(SENSITIVE.search(key) or key in secret_names or definition.get("secret"))
+        default = definition.get("default")
+        choices = definition.get("choices")
+        # Unknown/custom questions are not trusted to identify secret values.
+        reveal = not secret and key in definitions
+        value = data.get(key)
+        row = Question(name=key, type=str(definition["type"]) if "type" in definition else None,
+            answered=key in data, secret=secret, has_default="default" in definition,
+            dynamic_default=dynamic(default), conditional=definition.get("when", True) is not True,
+            value=safe_value(value) if reveal or (isinstance(value, bool) and not secret) else None,
+            default=safe_value(default) if reveal and not dynamic(default) else None)
+        if reveal and isinstance(choices, list):
+            row.choices = [str(item)[:100] for item in choices[:30] if isinstance(item, (str, int, bool)) and not dynamic(item)]
+        result.questions.append(row)
+    result.truncated = len(keys) > 200
+    result.warnings.append("Literal metadata only; secret values, unknown non-boolean answers and structured values are omitted.")
+    return result

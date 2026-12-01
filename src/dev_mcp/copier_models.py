@@ -15,3 +15,23 @@ class Provenance(AdapterResult):
     recorded_ref: str | None = None
     local_template: str | None = None
     config_file: str | None = None
+
+
+class Question(Model):
+    name: str
+    type: str | None = None
+    answered: bool = False
+    secret: bool = False
+    value: bool | str | int | float | None = None
+    default: bool | str | int | float | None = None
+    has_default: bool = False
+    conditional: bool = False
+    dynamic_default: bool = False
+    choices: list[str] = Field(default_factory=list)
+
+
+class AnswerInventory(AdapterResult):
+    provenance: Provenance
+    questions: list[Question] = Field(default_factory=list)
+    answer_keys: list[str] = Field(default_factory=list)
+    schema_available: bool = False
