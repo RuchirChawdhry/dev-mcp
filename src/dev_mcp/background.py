@@ -240,9 +240,7 @@ def changed_projects(service, roots, projects, changes):
             relative = path.relative_to(root)
             if policy_change(relative):
                 reconcile.add(root)
-            elif any(
-                part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts
-            ):
+            elif any(part.startswith(".") or part.lower() in SKIP_DIRS for part in relative.parts):
                 pass
             elif path.is_dir() or (
                 change == 3 and has_descendants(service, projects[root]["ID"], relative)

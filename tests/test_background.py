@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -326,3 +327,56 @@ def test_catalog_preserves_chunks(service, git_project, binary):
     assert catalog_once(service, binary, [git_project.parent])
     with service.index.connect() as db:
         assert [tuple(row) for row in db.execute("SELECT * FROM chunk_audit")] == [("update", 1)]
+
+
+# Verify that Git's full inventory is not executed for a new or modified source file.
+def test_git_delta_without_inventory(service, git_project, binary, tmp_path, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("POSIX Git invocation guard")
+    from dev_mcp.background import catalog_projects, dispatch_catalog
+
+    items = catalog_projects(service, [git_project.parent])
+    assert dispatch_catalog(service, binary, items)
+    real_git = shutil.which("git")
+    shim = tmp_path / "git-shim"
+    shim.mkdir()
+    executable = shim / "git"
+    executable.write_text(
+        '#!/bin/sh\ncase " $* " in *" ls-files "*) exit 99;; esac\n'
+        + f'exec {shlex.quote(real_git)} "$@"\n',
+        encoding="utf-8",
+    )
+    executable.chmod(0o755)
+    monkeypatch.setenv("PATH", str(shim) + os.pathsep + os.environ["PATH"])
+    (git_project / "logic.py").write_text("def changed_delta(): pass\n", encoding="utf-8")
+    (git_project / "new.py").write_text("def new_delta(): pass\n", encoding="utf-8")
+    (git_project / "ignored.py").write_text("def ignored_delta(): pass\n", encoding="utf-8")
+    assert dispatch_catalog(
+        service, binary, [{**items[0], "Paths": ["logic.py", "new.py", "ignored.py"]}]
+    )
+    assert service.search_code(str(git_project), "changed_delta", refresh_index=False).hits
+    assert service.search_code(str(git_project), "new_delta", refresh_index=False).hits
+    assert not service.search_code(str(git_project), "ignored_delta", refresh_index=False).hits
+
+
+# Force a second-batch failure and prove the first batch remains committed and reusable.
+def test_catalog_resumes_committed_batches(service, git_project, binary):
+    for index in range(132):
+        (git_project / f"source_{index}.py").write_text(
+            f"def function_{index}(): pass\n", encoding="utf-8"
+        )
+    with service.index.connect(write=True) as db:
+        db.execute(
+            "CREATE TRIGGER interrupt_catalog BEFORE INSERT ON files "
+            "WHEN (SELECT count(*) FROM files)>=128 "
+            "BEGIN SELECT RAISE(ABORT,'interrupted batch'); END"
+        )
+    assert not catalog_once(service, binary, [git_project])
+    with service.index.connect(write=True) as db:
+        assert db.execute("SELECT count(*) FROM files").fetchone()[0] == 128
+        assert not db.execute("SELECT complete FROM indexed_projects").fetchone()[0]
+        db.execute("DROP TRIGGER interrupt_catalog")
+    assert catalog_once(service, binary, [git_project])
+    with service.index.connect() as db:
+        assert db.execute("SELECT count(*) FROM files").fetchone()[0] >= 132
+        assert db.execute("SELECT complete FROM indexed_projects").fetchone()[0]
