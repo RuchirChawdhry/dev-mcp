@@ -18,7 +18,7 @@ from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateDocs, TemplateDocument, TemplateVersion, VersionInventory
+from ..copier_models import AnswerInventory, CompatibilityCheck, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateDocs, TemplateDocument, TemplateDoctor, TemplateVersion, VersionInventory
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -588,4 +588,66 @@ def template_docs(project: Project, template: str | None = None, ref: str | None
             result.documents.append(TemplateDocument(scope=scope, path=path, kind=kind))
     for path in ("generating/", "configuring/", "updating/"):
         result.documents.append(TemplateDocument(scope="reference", path=DOCS + path, kind="reference"))
+    return result
+
+
+def installed_copier() -> str | None:
+    # Only query installed CLI; do not use uvx (which might install it).
+    executable = shutil.which("copier")
+    if executable:
+        try:
+            proc = subprocess.run([executable, "--version"], capture_output=True, text=True,
+                                  timeout=5, check=False, stdin=subprocess.DEVNULL)
+            match = re.search(r"\b\d+\.\d+(?:\.\d+)?(?:[a-zA-Z0-9.+-]*)", proc.stdout)
+            if proc.returncode == 0 and match:
+                return match[0]
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None
+
+
+def template_doctor(project: Project, template: str | None = None, ref: str | None = None) -> TemplateDoctor:
+    result = TemplateDoctor(project_id=project.id)
+    def add(name, status, detail):
+        result.checks.append(CompatibilityCheck(name=name, status=status, detail=detail))
+    origin = provenance(project, template)
+    add("provenance", "ok" if origin.kind != "unknown" else "error", origin.kind)
+    version = installed_copier()
+    add("copier_cli", "ok" if version else "unknown", version or "Copier CLI unavailable on PATH; no installation attempted")
+    if not origin.local_template:
+        add("local_template", "error", "Select a local template")
+        return result
+    try:
+        snap = snapshot(project, template, ref)
+        _, config = snap.config()
+        add("template_config", "ok", "Readable static YAML at selected revision")
+    except (ValueError, OSError) as exc:
+        add("template_config", "error", str(exc))
+        return result
+    minimum = parsed_version(str(config.get("_min_copier_version", "")))
+    installed = parsed_version(version)
+    if minimum:
+        add("minimum_copier", "unknown" if installed is None else "ok" if installed >= minimum else "error",
+            f"Requires Copier >= {minimum}; installed CLI: {version or 'unknown'}")
+    unsafe = [key for key in ("_tasks", "_migrations", "_jinja_extensions") if config.get(key)]
+    add("template_execution", "warning" if unsafe else "ok",
+        "Review executable template settings: " + ", ".join(unsafe) if unsafe else "No executable settings declared in inspected YAML")
+    try:
+        template_layout(snap, config)
+        add("layout", "ok", "Static layout inspectable")
+    except (ValueError, OSError) as exc:
+        add("layout", "warning", str(exc))
+    expected_answers = config.get("_answers_file", ".copier-answers.yml")
+    if origin.kind == "generated":
+        add("answers_file", "ok" if expected_answers == origin.answers_file else "warning",
+            "Answers file agrees with template" if expected_answers == origin.answers_file else "Custom/dynamic answers path requires review")
+        status = git(project.root, "status", "--porcelain=v1", "--untracked-files=normal", required=False) if project.git else None
+        add("working_tree", "unknown" if status is None else "warning" if status else "ok",
+            "Commit or save local changes before update" if status else "Clean Git worktree" if status == b"" else "No Git worktree status")
+        info = questions(project, template, ref)
+        missing = [row.name for row in info.questions if not row.answered and not row.has_default and not row.conditional and not row.secret]
+        if missing:
+            add("missing_answers", "warning", ", ".join(missing[:30]))
+    result.ready_for_review = not any(row.status == "error" for row in result.checks)
+    result.warnings.append("Static compatibility diagnostics, not a guarantee of successful generation or update.")
     return result

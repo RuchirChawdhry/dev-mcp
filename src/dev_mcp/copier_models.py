@@ -100,3 +100,14 @@ class TemplateDocument(Model):
 
 class TemplateDocs(AdapterResult):
     documents: list[TemplateDocument] = Field(default_factory=list)
+
+
+class CompatibilityCheck(Model):
+    name: str
+    status: Literal["ok", "warning", "error", "unknown"]
+    detail: str
+
+
+class TemplateDoctor(AdapterResult):
+    checks: list[CompatibilityCheck] = Field(default_factory=list)
+    ready_for_review: bool = False
