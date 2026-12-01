@@ -8,7 +8,22 @@ import (
 )
 
 // Load prior signatures so unchanged files need no source reads.
-func previous(db *sql.DB, id string) (map[string]signature, error) {
+func previousPaths(db *sql.DB, id string, paths []string) (map[string]signature, error) {
+	if paths != nil {
+		old := map[string]signature{}
+		for _, name := range paths {
+			var sig signature
+			err := db.QueryRow("SELECT id,mtime_ns,size,digest FROM files WHERE project_id=? AND path=?", id, name).Scan(&sig.ID, &sig.Mtime, &sig.Size, &sig.Digest)
+			if err == sql.ErrNoRows {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			old[name] = sig
+		}
+		return old, nil
+	}
 	rows, err := db.Query("SELECT id,path,mtime_ns,size,digest FROM files WHERE project_id=?", id)
 	if err != nil {
 		return nil, err
@@ -33,10 +48,33 @@ func writeSource(tx *sql.Tx, id string, s source) error {
 	if err != nil {
 		return err
 	}
-	for _, table := range []string{"chunks", "symbols", "ast_refs", "analysis_details", "analysis_jobs"} {
+	for _, table := range []string{"symbols", "ast_refs", "analysis_details", "analysis_jobs"} {
 		if _, err = tx.Exec("DELETE FROM "+table+" WHERE file_id=?", fileID); err != nil {
 			return err
 		}
+	}
+	rows, err := tx.Query("SELECT id,line,text FROM chunks WHERE file_id=?", fileID)
+	if err != nil {
+		return err
+	}
+	type chunk struct {
+		id   int64
+		text string
+	}
+	old := map[int]chunk{}
+	for rows.Next() {
+		var line int
+		var c chunk
+		if err = rows.Scan(&c.id, &line, &c.text); err != nil {
+			rows.Close()
+			return err
+		}
+		old[line] = c
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
 	}
 	lines := strings.Split(strings.ReplaceAll(s.Text, "\r\n", "\n"), "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
@@ -47,7 +85,20 @@ func writeSource(tx *sql.Tx, id string, s source) error {
 		if end > len(lines) {
 			end = len(lines)
 		}
-		if _, err = tx.Exec("INSERT INTO chunks(file_id,line,text) VALUES(?,?,?)", fileID, i+1, strings.Join(lines[i:end], "\n")); err != nil {
+		text := strings.Join(lines[i:end], "\n")
+		if prior, exists := old[i+1]; exists {
+			if prior.text != text {
+				if _, err = tx.Exec("UPDATE chunks SET text=? WHERE id=?", text, prior.id); err != nil {
+					return err
+				}
+			}
+			delete(old, i+1)
+		} else if _, err = tx.Exec("INSERT INTO chunks(file_id,line,text) VALUES(?,?,?)", fileID, i+1, text); err != nil {
+			return err
+		}
+	}
+	for _, prior := range old {
+		if _, err = tx.Exec("DELETE FROM chunks WHERE id=?", prior.id); err != nil {
 			return err
 		}
 	}

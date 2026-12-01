@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -18,14 +19,15 @@ import (
 )
 
 const maxFile = 512 * 1024
-const maxBytes = 64 * 1024 * 1024
-const maxFiles = 10000
+const maxBytes = 8 * 1024 * 1024
+const maxFiles = 128
 
 type project struct {
 	ID      string
 	Root    string
 	Exclude []string
 	Force   bool
+	Paths   []string
 }
 type signature struct {
 	ID, Mtime, Size int64
@@ -109,11 +111,9 @@ func allowed(name string, excludes []*regexp.Regexp) bool {
 	return true
 }
 
-// Obtain Git's tracked and nonignored untracked inventory without hooks.
-func gitFiles(root string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+// Configure Git without inherited repository overrides or interactive prompts.
+func gitCommand(ctx context.Context, root string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false"}, args...)...)
 	cmd.Dir = root
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(v, "GIT_") {
@@ -121,23 +121,61 @@ func gitFiles(root string) ([]string, error) {
 		}
 	}
 	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0")
+	return cmd
+}
+
+// Stream the authoritative Git inventory instead of retaining a duplicate path array.
+func gitFiles(root string, visit func(string) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 9*time.Minute)
+	defer cancel()
+	cmd := gitCommand(ctx, root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err = cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
-	raw, err := io.ReadAll(io.LimitReader(pipe, 32*1024*1024+1))
-	if err != nil || len(raw) > 32*1024*1024 {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-		return nil, fmt.Errorf("git inventory exceeds limit or failed")
+	reader := bufio.NewReader(pipe)
+	for {
+		name, e := reader.ReadString(0)
+		if e == io.EOF {
+			break
+		}
+		if e != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			return e
+		}
+		if e = visit(strings.TrimSuffix(name, "\x00")); e != nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			return e
+		}
 	}
-	if err = cmd.Wait(); err != nil {
-		return nil, err
+	return cmd.Wait()
+}
+
+// Check new notification paths against Git ignore policy without a full inventory.
+func ignoredPaths(root string, paths []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(paths) == 0 {
+		return out, nil
 	}
-	return strings.Split(string(raw), "\x00"), nil
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := gitCommand(ctx, root, "check-ignore", "-z", "--stdin")
+	cmd.Stdin = strings.NewReader(strings.Join(paths, "\x00") + "\x00")
+	raw, err := cmd.Output()
+	if err != nil {
+		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
+			return nil, err
+		}
+	}
+	for _, name := range strings.Split(string(raw), "\x00") {
+		out[name] = true
+	}
+	return out, nil
 }
 
 // Reject symlink traversals and nonregular files before opening source.
@@ -165,11 +203,7 @@ func safeFile(root, name string) (string, os.FileInfo, error) {
 }
 
 // Read and hash a stable UTF-8 snapshot for lexical indexing and workers.
-func readSource(root, name, lang string) (source, error) {
-	path, info, err := safeFile(root, name)
-	if err != nil {
-		return source{}, err
-	}
+func readSource(path, name, lang string, info os.FileInfo) (source, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return source{}, err
