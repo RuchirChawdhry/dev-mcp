@@ -593,6 +593,13 @@ def agent_snapshot(
     )
 
 
+@agent_app.command(name="checkpoints")
+def list_checkpoints(project: str, *, client: AgentClient | None = None,
+                     limit: int = 10, json: bool = False):
+    """List nonexpired checkpoint metadata for one project."""
+    invoke(DevelopmentService.list_checkpoints, json, project, client, limit)
+
+
 @agent_app.command(name="restore")
 def agent_restore(
     project: str,

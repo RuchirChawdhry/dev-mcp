@@ -27,6 +27,7 @@ from .agent_models import (
     AgentContext,
     AgentDiagnostics,
     AgentTools,
+    CheckpointInventory,
     ContextSection,
     Documentation,
     HookConfiguration,
@@ -640,6 +641,12 @@ class DevelopmentService:
         return self.snapshots.save(
             self.resolve(project), client, session, task, target, completed, next_steps
         )
+
+    def list_checkpoints(
+        self, project: str, client: AgentClient | None = None, limit: int = 10
+    ) -> CheckpointInventory:
+        """List current project's nonexpired checkpoint metadata, newest first."""
+        return self.snapshots.list(self.resolve(project), client, limit)
 
     def agent_restore(
         self,
