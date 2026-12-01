@@ -325,3 +325,17 @@ def version_metadata(project: Project, template: str | None = None) -> VersionIn
     if stable:
         result.latest_local_stable = stable[0][1]
     return result
+
+
+def template_status(project: Project, template: str | None = None) -> VersionInventory:
+    result = version_metadata(project, template)
+    recorded = parsed_version(result.recorded_version)
+    latest = parsed_version(result.latest_local_stable)
+    if recorded is not None and latest is not None:
+        result.update = "available" if latest > recorded else "ahead" if latest < recorded else "current"
+    elif result.recorded_commit:
+        latest_commit = next((row.commit for row in result.tags if row.tag == result.latest_local_stable), None)
+        if latest_commit == result.recorded_commit:
+            result.update = "current"
+    result.warnings.append("Only locally present Git tags were inspected; no fetch or remote latest-version claim.")
+    return result
