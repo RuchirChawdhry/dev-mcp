@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS symbols (
 CREATE INDEX IF NOT EXISTS symbols_file ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS symbols_name ON symbols(name COLLATE NOCASE);
 
+CREATE TABLE IF NOT EXISTS analysis_cache (
+    id INTEGER PRIMARY KEY, digest TEXT NOT NULL, language TEXT NOT NULL,
+    path TEXT NOT NULL, version TEXT NOT NULL, payload TEXT NOT NULL,
+    UNIQUE(digest, language, path, version)
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS code_fts USING fts5(
     text, content='chunks', content_rowid='id', tokenize='unicode61'
 );

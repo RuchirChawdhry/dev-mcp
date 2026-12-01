@@ -4,11 +4,15 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from .config import load_project
@@ -89,7 +93,14 @@ def language_for(path: Path) -> str | None:
     return LANGUAGES.get(path.suffix.lower())
 
 
-def permitted(relative: str, excludes: list[str]) -> bool:
+# Reuse compiled glob patterns across files and configuration generations.
+@lru_cache(maxsize=128)
+def compiled_excludes(excludes: tuple[str, ...]) -> tuple[re.Pattern, ...]:
+    return tuple(re.compile(fnmatch.translate(pattern)) for pattern in excludes)
+
+
+# Apply the same exclusion policy to inventory and notification paths.
+def permitted(relative: str, excludes: list[str] | tuple[str, ...]) -> bool:
     parts = Path(relative).parts
     if not parts or any(part.startswith(".") or part.lower() in SKIP_DIRS for part in parts):
         return False
@@ -105,10 +116,20 @@ def permitted(relative: str, excludes: list[str]) -> bool:
         "uv.lock",
     }:
         return False
-    return not any(fnmatch.fnmatchcase(relative, pattern) for pattern in excludes)
+    return not any(pattern.fullmatch(relative) for pattern in compiled_excludes(tuple(excludes)))
 
 
-def git_paths(project: Project) -> list[str] | None:
+# Yield Git's NUL-delimited paths without constructing a sorted duplicate list.
+def nul_paths(raw: bytes):
+    start = 0
+    while (end := raw.find(b"\0", start)) != -1:
+        if end > start:
+            yield os.fsdecode(raw[start:end])
+        start = end + 1
+
+
+# Obtain authoritative tracked and nonignored untracked paths during reconciliation.
+def git_paths(project: Project):
     if project.git is None or project.git.root != project.root:
         return None
     git = shutil.which("git")
@@ -133,10 +154,54 @@ def git_paths(project: Project) -> list[str] | None:
         timeout=15,
         check=True,
     )
-    return sorted(set(os.fsdecode(value) for value in result.stdout.split(b"\0") if value))
+    return nul_paths(result.stdout)
 
 
-def scan(project: Project) -> tuple[dict[str, Candidate], bool, int, list[str]]:
+# Build a candidate from existing enumeration metadata where possible.
+def candidate_for(
+    root: Path, relative: str, info=None, *, validate_path: bool = True
+) -> Candidate | None:
+    path = root / relative
+    language = language_for(path)
+    if not language:
+        return None
+    info = info if info is not None else path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FILE_BYTES:
+        return None
+    if validate_path and path.resolve() != path:
+        return None
+    return Candidate(relative, info.st_mtime_ns, info.st_size, language)
+
+
+# Walk non-Git trees using DirEntry metadata and prune unsafe subtrees.
+def walk_entries(root: Path, excludes: list[str], failed):
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    path = Path(entry.path)
+                    relative = path.relative_to(root).as_posix()
+                    if not permitted(relative, excludes):
+                        continue
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if (
+                                not getattr(path, "is_junction", lambda: False)()
+                                and not (path / ".git").exists()
+                            ):
+                                pending.append(path)
+                        elif language_for(path):
+                            yield relative, entry.stat(follow_symlinks=False)
+                    except OSError:
+                        failed()
+        except OSError:
+            failed()
+
+
+# Keep adapter inventories bounded; reconciliation indexes all eligible source files.
+def scan(project: Project, *, bounded: bool = True) -> tuple[dict[str, Candidate], bool, int, list[str]]:
     root = project.root
     excludes = load_project(root).index_exclude
     candidates: dict[str, Candidate] = {}
@@ -144,6 +209,12 @@ def scan(project: Project) -> tuple[dict[str, Candidate], bool, int, list[str]]:
     complete = True
     skipped = 0
     total_bytes = 0
+
+    # Record inaccessible directories without treating unseen files as deleted.
+    def failed():
+        nonlocal complete
+        complete = False
+
     try:
         paths = git_paths(project)
     except (OSError, subprocess.SubprocessError):
@@ -151,49 +222,29 @@ def scan(project: Project) -> tuple[dict[str, Candidate], bool, int, list[str]]:
         warnings.append("Git inventory unavailable; using conservative directory scan")
         complete = False
 
-    def walk_paths():
-        nonlocal complete
-
-        def failed(exc):
-            nonlocal complete
-            complete = False
-
-        for directory, dirs, files in os.walk(root, followlinks=False, onerror=failed):
-            base = Path(directory)
-            dirs[:] = sorted(
-                name
-                for name in dirs
-                if permitted((base / name).relative_to(root).as_posix(), excludes)
-                and not (base / name).is_symlink()
-                and not getattr(base / name, "is_junction", lambda: False)()
-                and not (base / name / ".git").exists()
-            )
-            for name in sorted(files):
-                yield (base / name).relative_to(root).as_posix()
-
-    for position, relative in enumerate(paths if paths is not None else walk_paths()):
-        if position >= MAX_ENTRIES or len(candidates) >= MAX_FILES:
+    entries = (
+        ((relative, None) for relative in paths)
+        if paths is not None
+        else walk_entries(root, excludes, failed)
+    )
+    for position, (relative, info) in enumerate(entries):
+        if bounded and (position >= MAX_ENTRIES or len(candidates) >= MAX_FILES):
             complete = False
             break
-        if not permitted(relative, excludes):
+        if relative in candidates or not permitted(relative, excludes):
             continue
-        path = root / relative
-        language = language_for(path)
-        if not language:
+        if not language_for(root / relative):
             continue
         try:
-            info = path.lstat()
-            if not stat.S_ISREG(info.st_mode) or path.resolve() != path:
+            candidate = candidate_for(root, relative, info, validate_path=info is None)
+            if candidate is None:
                 skipped += 1
                 continue
-            if info.st_size > MAX_FILE_BYTES:
-                skipped += 1
-                continue
-            if total_bytes + info.st_size > MAX_BYTES:
+            if bounded and total_bytes + candidate.size > MAX_BYTES:
                 complete = False
                 break
-            candidates[relative] = Candidate(relative, info.st_mtime_ns, info.st_size, language)
-            total_bytes += info.st_size
+            candidates[relative] = candidate
+            total_bytes += candidate.size
         except FileNotFoundError:
             continue
         except OSError:
@@ -223,22 +274,63 @@ def read_source(project: Project, candidate: Candidate) -> tuple[str, str]:
     return raw.decode("utf-8-sig"), hashlib.sha256(raw).hexdigest()
 
 
-def replace_content(db, file_id: int, text: str, path: str, language: str) -> None:
-    db.execute("DELETE FROM chunks WHERE file_id=?", (file_id,))
-    db.execute("DELETE FROM symbols WHERE file_id=?", (file_id,))
+# Include the parser implementation and interpreter version in persisted cache keys.
+PARSER_VERSION = hashlib.sha256(
+    Path(extract_symbols.__code__.co_filename).read_bytes()
+).hexdigest() + ":" + sys.version.split()[0]
+
+
+# Reuse structural facts across identical relative paths in different projects.
+def cached_symbols(db, digest: str, text: str, path: str, language: str, force: bool):
+    key = (digest, language, path, PARSER_VERSION)
+    row = db.execute(
+        "SELECT payload FROM analysis_cache WHERE digest=? AND language=? AND path=? AND version=?",
+        key,
+    ).fetchone()
+    if row is not None and not force:
+        return [tuple(item) for item in json.loads(row[0])]
+    symbols = [
+        (s.name, s.qualified_name, s.kind, s.line, s.end_line, s.method)
+        for s in extract_symbols(text, path, language)
+    ]
+    db.execute(
+        "INSERT INTO analysis_cache(digest,language,path,version,payload) VALUES(?,?,?,?,?) "
+        "ON CONFLICT(digest,language,path,version) DO UPDATE SET payload=excluded.payload",
+        (*key, json.dumps(symbols)),
+    )
+    return symbols
+
+
+# Preserve unchanged symbol and FTS chunk rows instead of rebuilding the entire file.
+def replace_content(
+    db, file_id: int, text: str, path: str, language: str, digest: str, force: bool
+) -> None:
+    symbols = cached_symbols(db, digest, text, path, language, force)
+    existing = db.execute(
+        "SELECT id,name,qualified_name,kind,line,end_line,method FROM symbols WHERE file_id=?",
+        (file_id,),
+    ).fetchall()
+    old = {tuple(row)[1:]: row[0] for row in existing}
+    new = set(symbols)
+    db.executemany("DELETE FROM symbols WHERE id=?", [(row_id,) for key, row_id in old.items() if key not in new])
     db.executemany(
         "INSERT INTO symbols(file_id,name,qualified_name,kind,line,end_line,method) VALUES(?,?,?,?,?,?,?)",
-        [
-            (file_id, s.name, s.qualified_name, s.kind, s.line, s.end_line, s.method)
-            for s in extract_symbols(text, path, language)
-        ],
+        [(file_id, *symbol) for symbol in dict.fromkeys(symbols) if symbol not in old],
     )
+    old_chunks = {
+        row["line"]: (row["id"], row["text"])
+        for row in db.execute("SELECT id,line,text FROM chunks WHERE file_id=?", (file_id,))
+    }
     lines = text.splitlines()
     for offset in range(0, len(lines), CHUNK_LINES):
-        db.execute(
-            "INSERT INTO chunks(file_id,line,text) VALUES(?,?,?)",
-            (file_id, offset + 1, "\n".join(lines[offset : offset + CHUNK_LINES])),
-        )
+        line = offset + 1
+        chunk = "\n".join(lines[offset : offset + CHUNK_LINES])
+        existing_chunk = old_chunks.pop(line, None)
+        if existing_chunk is None:
+            db.execute("INSERT INTO chunks(file_id,line,text) VALUES(?,?,?)", (file_id, line, chunk))
+        elif existing_chunk[1] != chunk:
+            db.execute("UPDATE chunks SET text=? WHERE id=?", (chunk, existing_chunk[0]))
+    db.executemany("DELETE FROM chunks WHERE id=?", [(row[0],) for row in old_chunks.values()])
 
 
 def stats_from_db(db, project_id: str) -> IndexStats:
@@ -270,89 +362,206 @@ def stats_from_db(db, project_id: str) -> IndexStats:
     )
 
 
-def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRefresh:
-    started = time.monotonic()
-    with store.connect(write=True) as db:
-        candidates, complete, skipped, warnings = scan(project)
-        previous = {
-            row["path"]: row
-            for row in db.execute("SELECT * FROM files WHERE project_id=?", (project.id,))
-        }
-        db.execute(
-            "INSERT INTO indexed_projects VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET root=excluded.root",
-            (project.id, str(project.root), time.time(), 0, 0, "[]"),
-        )
-        result = IndexRefresh(stats=IndexStats(project_id=project.id))
-        for relative, candidate in candidates.items():
-            old = previous.pop(relative, None)
-            if (
-                old
-                and not force
-                and (old["mtime_ns"], old["size"]) == (candidate.mtime_ns, candidate.size)
-            ):
-                result.unchanged += 1
-                continue
-            try:
-                text, digest = read_source(project, candidate)
-            except (UnicodeError, OSError, ValueError) as exc:
-                skipped += 1
-                if not isinstance(exc, UnicodeError):
-                    complete = False
-                    warnings.append(f"Skipped unreadable or changing source: {relative}")
-                # Never retain content for an unreadable or changed candidate.
-                if old:
-                    db.execute("DELETE FROM files WHERE id=?", (old["id"],))
-                    result.deleted += 1
-                continue
-            if old and old["digest"] == digest and not force:
-                db.execute(
-                    "UPDATE files SET mtime_ns=?,size=? WHERE id=?",
-                    (candidate.mtime_ns, candidate.size, old["id"]),
-                )
-                result.unchanged += 1
-                continue
-            db.execute(
-                "INSERT INTO files(project_id,path,mtime_ns,size,digest,language) VALUES(?,?,?,?,?,?) "
-                "ON CONFLICT(project_id,path) DO UPDATE SET mtime_ns=excluded.mtime_ns,size=excluded.size,"
-                "digest=excluded.digest,language=excluded.language",
-                (
-                    project.id,
-                    relative,
-                    candidate.mtime_ns,
-                    candidate.size,
-                    digest,
-                    candidate.language,
-                ),
-            )
-            file_id = db.execute(
-                "SELECT id FROM files WHERE project_id=? AND path=?", (project.id, relative)
-            ).fetchone()[0]
-            replace_content(db, file_id, text, relative, candidate.language)
-            if old:
-                result.updated += 1
-            else:
-                result.added += 1
-        if complete:
-            for old in previous.values():
-                db.execute("DELETE FROM files WHERE id=?", (old["id"],))
-                result.deleted += 1
+# Bound memory and transaction size while allowing arbitrarily many batches.
+def batches(candidates):
+    batch = []
+    size = 0
+    for candidate in candidates:
+        if batch and (len(batch) >= 128 or size + candidate.size > MAX_BYTES):
+            yield batch
+            batch = []
+            size = 0
+        batch.append(candidate)
+        size += candidate.size
+    if batch:
+        yield batch
+
+
+# Read changed source concurrently without holding SQLite's writer lock.
+def read_candidate(project: Project, candidate: Candidate):
+    try:
+        return candidate, read_source(project, candidate), None
+    except (UnicodeError, OSError, ValueError) as exc:
+        return candidate, None, exc
+
+
+# Guard committed batches against another process starting a newer refresh.
+def check_generation(db, project_id: str, generation: float):
+    row = db.execute(
+        "SELECT indexed_at FROM indexed_projects WHERE project_id=?", (project_id,)
+    ).fetchone()
+    if row is None or row[0] != generation:
+        raise ValueError("Index refresh superseded by another refresh or clear")
+
+
+# Commit completed source batches; interrupted refreshes resume from saved signatures.
+def apply_refresh(
+    store: IndexStore,
+    project: Project,
+    candidates: dict[str, Candidate],
+    complete: bool,
+    skipped: int,
+    warnings: list[str],
+    force: bool,
+    *,
+    removed: set[str] | None = None,
+    generation: float,
+) -> IndexRefresh:
+    result = IndexRefresh(stats=IndexStats(project_id=project.id))
+    with store.connect() as db:
+        if removed is None:
+            previous = {
+                row["path"]: row
+                for row in db.execute("SELECT * FROM files WHERE project_id=?", (project.id,))
+            }
         else:
-            # Exclusions and explicit deletes still revoke previously indexed content.
-            excludes = load_project(project.root).index_exclude
-            for relative, old in previous.items():
+            previous = {}
+            for path in candidates.keys() | removed:
+                row = db.execute(
+                    "SELECT * FROM files WHERE project_id=? AND path=?", (project.id, path)
+                ).fetchone()
+                if row is not None:
+                    previous[path] = row
+
+    # Select only changed signatures before sending any files to reader threads.
+    def changed_candidates():
+        for path, candidate in candidates.items():
+            old = previous.get(path)
+            if old and not force and removed is None and (old["mtime_ns"], old["size"]) == (candidate.mtime_ns, candidate.size):
+                result.unchanged += 1
+            else:
+                yield candidate
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for batch in batches(changed_candidates()):
+            prepared = list(pool.map(lambda item: read_candidate(project, item), batch))
+            with store.connect(write=True) as db:
+                check_generation(db, project.id, generation)
+                for candidate, data, error in prepared:
+                    relative = candidate.path
+                    old = previous.get(relative)
+                    if error is not None:
+                        skipped += 1
+                        if not isinstance(error, UnicodeError):
+                            complete = False
+                            warnings.append(f"Skipped unreadable or changing source: {relative}")
+                        if old:
+                            db.execute("DELETE FROM files WHERE id=?", (old["id"],))
+                            result.deleted += 1
+                        continue
+                    text, digest = data
+                    if old and old["digest"] == digest and not force:
+                        db.execute(
+                            "UPDATE files SET mtime_ns=?,size=? WHERE id=?",
+                            (candidate.mtime_ns, candidate.size, old["id"]),
+                        )
+                        result.unchanged += 1
+                        continue
+                    file_id = db.execute(
+                        "INSERT INTO files(project_id,path,mtime_ns,size,digest,language) VALUES(?,?,?,?,?,?) "
+                        "ON CONFLICT(project_id,path) DO UPDATE SET mtime_ns=excluded.mtime_ns,size=excluded.size,"
+                        "digest=excluded.digest,language=excluded.language RETURNING id",
+                        (project.id, relative, candidate.mtime_ns, candidate.size, digest, candidate.language),
+                    ).fetchone()[0]
+                    replace_content(db, file_id, text, relative, candidate.language, digest, force)
+                    if old:
+                        result.updated += 1
+                    else:
+                        result.added += 1
+
+    unseen = previous.keys() - candidates.keys() if removed is None else removed & previous.keys()
+    excludes = load_project(project.root).index_exclude if not complete else []
+    unseen_paths = list(unseen)
+    for offset in range(0, len(unseen_paths), 128):
+        with store.connect(write=True) as db:
+            check_generation(db, project.id, generation)
+            for relative in unseen_paths[offset : offset + 128]:
                 path = project.root / relative
-                if (
-                    not permitted(relative, excludes)
-                    or not path.is_file()
-                    or path.resolve() != path
-                ):
-                    db.execute("DELETE FROM files WHERE id=?", (old["id"],))
+                if complete or removed is not None or not permitted(relative, excludes) or not path.is_file() or path.resolve() != path:
+                    db.execute("DELETE FROM files WHERE id=?", (previous[relative]["id"],))
                     result.deleted += 1
+
+    with store.connect(write=True) as db:
+        check_generation(db, project.id, generation)
         db.execute(
-            "UPDATE indexed_projects SET indexed_at=?,complete=?,skipped=?,warnings=? WHERE project_id=?",
-            (time.time(), int(complete), skipped, json.dumps(warnings), project.id),
+            "UPDATE indexed_projects SET complete=?,skipped=?,warnings=? WHERE project_id=?",
+            (int(complete), skipped, json.dumps(warnings), project.id),
+        )
+        db.execute(
+            "DELETE FROM analysis_cache WHERE id IN "
+            "(SELECT id FROM analysis_cache ORDER BY id DESC LIMIT -1 OFFSET 4096)"
         )
         result.stats = stats_from_db(db, project.id)
+    return result
+
+
+# Mark the snapshot incomplete before scanning so interrupted indexing is visible.
+def begin_refresh(store: IndexStore, project: Project) -> float:
+    with store.connect(write=True) as db:
+        generation = time.time()
+        db.execute(
+            "INSERT INTO indexed_projects VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) "
+            "DO UPDATE SET root=excluded.root,indexed_at=excluded.indexed_at,complete=0,warnings=excluded.warnings",
+            (project.id, str(project.root), generation, 0, 0, '["Index refresh in progress"]'),
+        )
+    return generation
+
+
+# Reconcile the complete inventory explicitly; ordinary notifications use refresh_paths.
+def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRefresh:
+    started = time.monotonic()
+    generation = begin_refresh(store, project)
+    candidates, complete, skipped, warnings = scan(project, bounded=False)
+    result = apply_refresh(
+        store, project, candidates, complete, skipped, warnings, force, generation=generation
+    )
+    result.duration_ms = round((time.monotonic() - started) * 1000, 3)
+    return result
+
+
+# Update only paths whose membership was already established by reconciliation.
+def refresh_paths(
+    store: IndexStore, project: Project, paths: set[str], excludes: list[str]
+) -> IndexRefresh:
+    with store.connect() as db:
+        stats = stats_from_db(db, project.id)
+        known = {
+            path
+            for path in paths
+            if db.execute(
+                "SELECT 1 FROM files WHERE project_id=? AND path=?", (project.id, path)
+            ).fetchone()
+        }
+    if not stats.complete or stats.indexed_at is None:
+        return refresh(store, project)
+    candidates = {}
+    removed = set()
+    for relative in paths:
+        path = project.root / relative
+        if path.is_dir() or not language_for(path):
+            return refresh(store, project)
+        if not permitted(relative, excludes):
+            removed.add(relative)
+            continue
+        try:
+            candidate = candidate_for(project.root, relative)
+        except FileNotFoundError:
+            candidate = None
+        except OSError:
+            return refresh(store, project)
+        if candidate is None:
+            removed.add(relative)
+        elif project.git is not None and relative not in known:
+            # New Git paths require authoritative ignore/tracking reconciliation.
+            return refresh(store, project)
+        else:
+            candidates[relative] = candidate
+    started = time.monotonic()
+    generation = begin_refresh(store, project)
+    result = apply_refresh(
+        store, project, candidates, True, stats.skipped, stats.warnings, False,
+        removed=removed, generation=generation,
+    )
     result.duration_ms = round((time.monotonic() - started) * 1000, 3)
     return result
 
@@ -371,7 +580,7 @@ def index_stats(store: IndexStore, project: Project, live: bool = True) -> Index
     if not live:
         result.freshness = "unknown"
         return result
-    candidates, complete, skipped, warnings = scan(project)
+    candidates, complete, skipped, warnings = scan(project, bounded=False)
     current = {path: (candidate.mtime_ns, candidate.size) for path, candidate in candidates.items()}
     result.changed = sum(previous.get(path) != signature for path, signature in current.items())
     result.removed = len(previous.keys() - current.keys())
