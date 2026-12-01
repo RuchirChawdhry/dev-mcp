@@ -2,6 +2,7 @@ import asyncio
 
 from fastmcp import FastMCP
 
+from .adapter_models import AdapterInventory, ComponentInventory, DatabaseInventory, DatabaseSchema, DatabaseStatus, DependencyInventory, EndpointDetail, EndpointInventory, EntrypointInventory, ImportInventory, OpenAPIResult, PageInventory, PythonInventory, ServiceInventory, UsageInventory
 from .index_models import (
     CodeSearch,
     IndexRefresh,
@@ -125,5 +126,85 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(
             service.find_related_tests, project, identifier, limit, refresh_index
         )
+
+    @server.tool
+    async def list_adapters(project: str) -> AdapterInventory:
+        """Discover supported technology adapters and evidence."""
+        return await asyncio.to_thread(service.list_adapters, project)
+
+    @server.tool
+    async def list_modules(project: str, query: str = "", limit: int = 100) -> PythonInventory:
+        """Discover Python modules and packages."""
+        return await asyncio.to_thread(service.list_modules, project, query, limit)
+
+    @server.tool
+    async def list_imports(project: str, module: str = "", limit: int = 100) -> ImportInventory:
+        """Inspect static Python import declarations."""
+        return await asyncio.to_thread(service.list_imports, project, module, limit)
+
+    @server.tool
+    async def discover_entrypoints(project: str) -> EntrypointInventory:
+        """Discover literal FastAPI apps and routers."""
+        return await asyncio.to_thread(service.discover_entrypoints, project)
+
+    @server.tool
+    async def list_endpoints(project: str) -> EndpointInventory:
+        """List static FastAPI routes and mounted prefixes."""
+        return await asyncio.to_thread(service.list_endpoints, project)
+
+    @server.tool
+    async def inspect_endpoint(project: str, method: str, path: str) -> EndpointDetail:
+        """Inspect a static route and matching saved OpenAPI operation."""
+        return await asyncio.to_thread(service.inspect_endpoint, project, method, path)
+
+    @server.tool
+    async def inspect_openapi(project: str) -> OpenAPIResult:
+        """Compare saved OpenAPI operations with static routes and generated path presence."""
+        return await asyncio.to_thread(service.inspect_openapi, project)
+
+    @server.tool
+    async def find_endpoint_consumers(project: str, path: str, limit: int = 50) -> UsageInventory:
+        """Find literal endpoint consumer and test candidates."""
+        return await asyncio.to_thread(service.find_endpoint_consumers, project, path, limit)
+
+    @server.tool
+    async def list_components(project: str, search: str = "", category: str = "all", limit: int = 100) -> ComponentInventory:
+        """Discover Svelte components and heuristic prop declarations."""
+        return await asyncio.to_thread(service.list_components, project, search, category, limit)
+
+    @server.tool
+    async def find_component_usage(project: str, component: str, limit: int = 50) -> UsageInventory:
+        """Find direct and barrel import candidates for a Svelte component."""
+        return await asyncio.to_thread(service.find_component_usage, project, component, limit)
+
+    @server.tool
+    async def list_pages(project: str, limit: int = 100) -> PageInventory:
+        """Discover literal page registrations and Svelte page files."""
+        return await asyncio.to_thread(service.list_pages, project, limit)
+
+    @server.tool
+    async def discover_databases(project: str) -> DatabaseInventory:
+        """Discover workspace-local SQLite database configuration."""
+        return await asyncio.to_thread(service.discover_databases, project)
+
+    @server.tool
+    async def database_schema(project: str, database: str | None = None, table: str | None = None) -> DatabaseSchema:
+        """Inspect SQLite schema, indexes and constraints without reading records."""
+        return await asyncio.to_thread(service.database_schema, project, database, table)
+
+    @server.tool
+    async def database_status(project: str, database: str | None = None, integrity: str = "none") -> DatabaseStatus:
+        """Inspect SQLite metadata and optional integrity checks read-only."""
+        return await asyncio.to_thread(service.database_status, project, database, integrity)
+
+    @server.tool
+    async def dependency_status(project: str, limit: int = 150) -> DependencyInventory:
+        """Compare project declarations, lock metadata and installed versions."""
+        return await asyncio.to_thread(service.dependency_status, project, limit)
+
+    @server.tool
+    async def service_status(project: str, probe: bool = False) -> ServiceInventory:
+        """Inspect configured loopback listeners and optional TCP reachability."""
+        return await asyncio.to_thread(service.service_status, project, probe)
 
     return server

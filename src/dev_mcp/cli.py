@@ -20,7 +20,12 @@ config = App(name="config")
 verification = App(name="verification")
 index = App(name="index")
 search = App(name="search")
-for group in (projects, project_app, tasks, git, context, config, verification, index, search):
+python_app = App(name="python")
+api = App(name="api")
+ui = App(name="ui")
+database_app = App(name="database")
+environment_app = App(name="environment")
+for group in (projects, project_app, tasks, git, context, config, verification, index, search, python_app, api, ui, database_app, environment_app):
     app.command(group)
 
 
@@ -274,6 +279,102 @@ def find_related_tests(
     json: bool = False,
 ):
     invoke(DevelopmentService.find_related_tests, json, project, identifier, limit, refresh_index)
+
+
+@project_app.command(name="adapters")
+def list_adapters(project: str, *, json: bool = False):
+    """Discover supported technology adapters and evidence."""
+    invoke(DevelopmentService.list_adapters, json, project)
+
+
+@python_app.command(name="modules")
+def list_modules(project: str, *, query: str = "", limit: int = 100, json: bool = False):
+    """Discover Python modules and packages."""
+    invoke(DevelopmentService.list_modules, json, project, query, limit)
+
+
+@python_app.command(name="imports")
+def list_imports(project: str, *, module: str = "", limit: int = 100, json: bool = False):
+    """Inspect static Python import declarations."""
+    invoke(DevelopmentService.list_imports, json, project, module, limit)
+
+
+@api.command(name="entrypoints")
+def discover_entrypoints(project: str, *, json: bool = False):
+    """Discover literal FastAPI apps and routers."""
+    invoke(DevelopmentService.discover_entrypoints, json, project)
+
+
+@api.command(name="endpoints")
+def list_endpoints(project: str, *, json: bool = False):
+    """List static FastAPI routes and mounted prefixes."""
+    invoke(DevelopmentService.list_endpoints, json, project)
+
+
+@api.command(name="endpoint")
+def inspect_endpoint(project: str, method: str, path: str, *, json: bool = False):
+    """Inspect a static route and matching saved OpenAPI operation."""
+    invoke(DevelopmentService.inspect_endpoint, json, project, method, path)
+
+
+@api.command(name="contract")
+def inspect_openapi(project: str, *, json: bool = False):
+    """Compare saved OpenAPI operations with static routes and generated path presence."""
+    invoke(DevelopmentService.inspect_openapi, json, project)
+
+
+@api.command(name="consumers")
+def find_endpoint_consumers(project: str, path: str, *, limit: int = 50, json: bool = False):
+    """Find literal endpoint consumer and test candidates."""
+    invoke(DevelopmentService.find_endpoint_consumers, json, project, path, limit)
+
+
+@ui.command(name="components")
+def list_components(project: str, *, search: str = "", category: str = "all", limit: int = 100, json: bool = False):
+    """Discover Svelte components and heuristic prop declarations."""
+    invoke(DevelopmentService.list_components, json, project, search, category, limit)
+
+
+@ui.command(name="usage")
+def find_component_usage(project: str, component: str, *, limit: int = 50, json: bool = False):
+    """Find direct and barrel import candidates for a Svelte component."""
+    invoke(DevelopmentService.find_component_usage, json, project, component, limit)
+
+
+@ui.command(name="pages")
+def list_pages(project: str, *, limit: int = 100, json: bool = False):
+    """Discover literal page registrations and Svelte page files."""
+    invoke(DevelopmentService.list_pages, json, project, limit)
+
+
+@database_app.command(name="discover")
+def discover_databases(project: str, *, json: bool = False):
+    """Discover workspace-local SQLite database configuration."""
+    invoke(DevelopmentService.discover_databases, json, project)
+
+
+@database_app.command(name="schema")
+def database_schema(project: str, *, database: str | None = None, table: str | None = None, json: bool = False):
+    """Inspect SQLite schema, indexes and constraints without reading records."""
+    invoke(DevelopmentService.database_schema, json, project, database, table)
+
+
+@database_app.command(name="status")
+def database_status(project: str, *, database: str | None = None, integrity: str = "none", json: bool = False):
+    """Inspect SQLite metadata and optional integrity checks read-only."""
+    invoke(DevelopmentService.database_status, json, project, database, integrity)
+
+
+@environment_app.command(name="dependencies")
+def dependency_status(project: str, *, limit: int = 150, json: bool = False):
+    """Compare project declarations, lock metadata and installed versions."""
+    invoke(DevelopmentService.dependency_status, json, project, limit)
+
+
+@environment_app.command(name="services")
+def service_status(project: str, *, probe: bool = False, json: bool = False):
+    """Inspect configured loopback listeners and optional TCP reachability."""
+    invoke(DevelopmentService.service_status, json, project, probe)
 
 
 def main():
