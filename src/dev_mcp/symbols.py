@@ -16,7 +16,7 @@ FUNCTIONS = {
     "rust": (rf"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+({IDENTIFIER})\s*[<(]",),
     "go": (rf"^\s*func\s+(?:\([^)]*\)\s*)?({IDENTIFIER})\s*[[(]",),
     "lua": (rf"^\s*(?:local\s+)?function\s+({IDENTIFIER})\s*\(",),
-    "powershell": (rf"^\s*function\s+({IDENTIFIER}(?:-[\w]+)*)\s*[{(]",),
+    "powershell": (rf"^\s*function\s+({IDENTIFIER}(?:-[\w]+)*)\s*[\x7b(]",),
     "c": (rf"^\s*(?:[\w:*&]+\s+)+({IDENTIFIER})\s*\([^;]*\)\s*\{{",),
     "cpp": (rf"^\s*(?:[\w:*&<>]+\s+)+({IDENTIFIER})\s*\([^;]*\)\s*(?:const\s*)?\{{",),
 }
