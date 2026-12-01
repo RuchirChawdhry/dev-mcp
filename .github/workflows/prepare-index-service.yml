@@ -31,6 +31,7 @@ jobs:
         working-directory: src/dev_mcp/worker_assets/js
         run: |
           node --version
+          npm view oxc-parser version
           npm install --ignore-scripts --no-audit --no-fund
           printf '%s' '{"path":"example.ts","language":"typescript","text":"export function indexed(x: number) { return console.log(x); }"}' | node worker.mjs
       - name: Lock and format Python
