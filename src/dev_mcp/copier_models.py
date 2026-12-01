@@ -75,3 +75,18 @@ class TemplateComparison(AdapterResult):
     baseline: Literal["recorded", "selected", "working-tree"]
     files: list[FileComparison] = Field(default_factory=list)
     counts: dict[str, int] = Field(default_factory=dict)
+
+
+class FeatureDependency(Model):
+    feature: str
+    name: str
+    ecosystem: Literal["python", "node"]
+    template_path: str
+    line: int
+    condition: str
+    enabled: bool | None = None
+    declared_in_project: bool | None = None
+
+
+class FeatureDependencies(AdapterResult):
+    dependencies: list[FeatureDependency] = Field(default_factory=list)

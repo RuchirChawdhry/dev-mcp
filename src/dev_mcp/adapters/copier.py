@@ -1,6 +1,8 @@
 """Inspect Copier metadata without executing Copier, Jinja, hooks or migrations."""
 
 import fnmatch
+import json
+import tomllib
 import os
 import re
 import shutil
@@ -9,12 +11,14 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit, urlunsplit
 
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, Feature, FeatureInventory, FileComparison, Provenance, Question, TemplateComparison, TemplateVersion, VersionInventory
+from ..copier_models import AnswerInventory, Feature, FeatureInventory, FeatureDependencies, FeatureDependency, FileComparison, Provenance, Question, TemplateComparison, TemplateVersion, VersionInventory
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -456,4 +460,102 @@ def compare_structure(project: Project, template: str | None = None, ref: str | 
     result.files = result.files[:limit]
     result.warnings.append("Static layout comparison only; rendered paths, exclusions and feature-dependent output may differ.")
     result.warnings.append("Modified literal files and extra paths are customization candidates, not proof of user edits.")
+    return result
+
+
+BLOCK = re.compile(r"\{%-?\s*(if|elif|else|endif)\b\s*(.*?)\s*-?%\}", re.S)
+DEPENDENCY = re.compile(r"['\x22]([A-Za-z0-9_@][A-Za-z0-9_.@/+-]*(?:\[[A-Za-z0-9_,.-]+\])?)(?:[<>=!~^][^'\x22\n]*)?['\x22]")
+NODE_KEY = re.compile(r"['\x22]((?:@[\w.-]+/)?[\w.-]+)['\x22]\s*:\s*['\x22]")
+
+
+def declared_dependencies(project: Project) -> dict[str, set[str]]:
+    result = {"python": set(), "node": set()}
+    try:
+        path = safe_file(project.root, "pyproject.toml")
+        if path.is_file():
+            data = tomllib.loads(small_read(path).decode("utf-8"))
+            groups = [data.get("project", {}).get("dependencies", [])]
+            groups.extend(data.get("dependency-groups", {}).values())
+            groups.extend(data.get("project", {}).get("optional-dependencies", {}).values())
+            for group in groups:
+                for raw in group if isinstance(group, list) else []:
+                    if isinstance(raw, str):
+                        try:
+                            result["python"].add(canonicalize_name(Requirement(raw).name))
+                        except InvalidRequirement:
+                            pass
+    except (OSError, ValueError, TypeError):
+        pass
+    for value in ("package.json", "frontend/package.json"):
+        try:
+            path = safe_file(project.root, value)
+            if path.is_file():
+                data = json.loads(small_read(path))
+                for key in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+                    result["node"].update(data.get(key, {}))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+    return result
+
+
+def feature_dependencies(project: Project, template: str | None = None, ref: str | None = None) -> FeatureDependencies:
+    snap = snapshot(project, template, ref)
+    _, config = snap.config()
+    layout, truncated = template_layout(snap, config)
+    state = {row.name: row.enabled for row in features(project, template, ref).features}
+    result = FeatureDependencies(project_id=project.id, truncated=truncated)
+    declared = declared_dependencies(project)
+    seen = set()
+    for path, destination, _ in layout:
+        basename = PurePosixPath(destination).name
+        if basename not in {"pyproject.toml", "package.json"}:
+            continue
+        ecosystem = "python" if basename == "pyproject.toml" else "node"
+        try:
+            content = snap.read(path).decode("utf-8")
+        except (OSError, ValueError, UnicodeError):
+            result.warnings.append(f"Could not inspect dependency template: {path}")
+            continue
+        guards: list[str] = []
+        cursor = 0
+        def inspect_segment(segment, offset):
+            if not guards:
+                return
+            # Only simple positive/negative boolean guards are attributable.
+            for guard in guards:
+                match = re.fullmatch(r"(not\s+)?([A-Za-z_]\w*)", guard)
+                if not match or match[2] not in state:
+                    continue
+                for item in (DEPENDENCY if ecosystem == "python" else NODE_KEY).finditer(segment):
+                    if ecosystem == "python":
+                        name = canonicalize_name(item[1].split("[", 1)[0])
+                    else:
+                        name = item[1]
+                    if name in {"dependencies", "devDependencies", "optionalDependencies", "peerDependencies"}:
+                        continue
+                    line = content.count("\n", 0, offset + item.start()) + 1
+                    key = (match[2], name, path, line)
+                    if key in seen:
+                        continue
+                    if len(result.dependencies) >= 200:
+                        result.truncated = True
+                        return
+                    seen.add(key)
+                    result.dependencies.append(FeatureDependency(feature=match[2], name=name,
+                        ecosystem=ecosystem, template_path=path, line=line, condition=guard,
+                        enabled=state[match[2]], declared_in_project=name in declared[ecosystem]
+                        if not dynamic(destination) else None))
+        for block in BLOCK.finditer(content):
+            inspect_segment(content[cursor:block.start()], cursor)
+            action, condition = block[1], block[2].strip()
+            if action == "if":
+                guards.append(condition)
+            elif action in {"elif", "else"} and guards:
+                # An elif/else branch also depends on earlier conditions; do not guess.
+                guards[-1] = "[complex branch]"
+            elif action == "endif" and guards:
+                guards.pop()
+            cursor = block.end()
+        inspect_segment(content[cursor:], cursor)
+    result.warnings.append("Lexical dependency candidates from simple Jinja guards; not rendered dependency sets or lock resolution.")
     return result
