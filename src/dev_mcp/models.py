@@ -39,6 +39,8 @@ class ProjectConfig(Model):
     services: dict[str, ServiceConfig] = Field(default_factory=dict)
     forge_provider: Literal["github", "gitea"] | None = None
     forge_remote: str = "origin"
+    copier_template: str | None = None
+    copier_answers_file: str | None = None
 
 
 class GitIdentity(Model):

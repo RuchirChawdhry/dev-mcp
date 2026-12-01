@@ -9,3 +9,5 @@ Trust boundary: the local stdio client has access to the user's filesystem. Regi
 v0.2 hardens discovery and validation. v0.3 adds controlled Task execution, shared SQLite execution history, cancellation and report intelligence. v0.4 adds a separate SQLite WAL code index, FTS5, stat-based refresh, native filesystem notifications and AST/heuristic symbol discovery. Cross-project search is limited to registered saved indexes. See [indexing](indexing.md). Framework-specific runtime inspection must run in the selected project's environment, not Dev MCP's environment. Broader throughput measurement requires a controlled agent benchmark with and without this tool.
 
 Technology adapters use typed results, the bounded project source scanner and explicit project selection. Framework inspection never imports the target application. SQLite inspection is workspace-local and read-only; service probes are loopback-only and opt-in.
+
+Copier inspection is static and revision-aware. It reads local Git objects without checkout/fetch, separates literal file differences from dynamic rendering, and returns review-only plans rather than executing template code.

@@ -4,12 +4,16 @@ import os
 import tomllib
 from pathlib import Path
 
-from .config import PROJECT_CONFIG, load_project, read_yaml
+from .adapters.copier import SENSITIVE, source_display, yaml_mapping
+from .config import PROJECT_CONFIG, load_project
 from .models import DiscoveryResult, GitIdentity, Project
 
 MARKERS = (
     PROJECT_CONFIG,
     ".copier-answers.yml",
+    ".copier-answers.yaml",
+    "copier.yml",
+    "copier.yaml",
     "Taskfile.yml",
     "Taskfile.yaml",
     "taskfile.yml",
@@ -127,8 +131,16 @@ def inspect_project(root: Path) -> Project:
     }.items():
         if marker in found:
             stacks.add(stack)
-    answers_path = root / ".copier-answers.yml"
-    answers = read_yaml(answers_path) if answers_path.is_file() else {}
+    answers_path = root / (config.copier_answers_file or ".copier-answers.yml")
+    if not answers_path.is_file() and not config.copier_answers_file:
+        answers_path = root / ".copier-answers.yaml"
+    if not answers_path.resolve().is_relative_to(root):
+        raise ValueError("Copier answers path escapes project")
+    if answers_path.is_symlink():
+        raise ValueError("Symlink Copier answers are not supported")
+    if answers_path.is_file() and answers_path.stat().st_size > 1024 * 1024:
+        raise ValueError("Copier answers exceed inspection size limit")
+    answers = yaml_mapping(answers_path.read_bytes()) if answers_path.is_file() else {}
     if not isinstance(answers, dict):
         raise ValueError(f"Expected YAML mapping in {answers_path}")
     return Project(
@@ -138,10 +150,17 @@ def inspect_project(root: Path) -> Project:
         stacks=sorted(stacks),
         manifests=found,
         git=git_identity(root),
-        template_source=answers.get("_src_path"),
-        template_version=answers.get("_commit"),
+        template_source=source_display(answers.get("_src_path")),
+        template_version=answers.get("_commit")
+        if isinstance(answers.get("_commit"), str)
+        else None,
         features={
-            k: v for k, v in answers.items() if k.startswith("enable_") and isinstance(v, bool)
+            k: v
+            for k, v in answers.items()
+            if isinstance(k, str)
+            and k.startswith("enable_")
+            and not SENSITIVE.search(k)
+            and isinstance(v, bool)
         },
         documentation=config.documentation,
     )

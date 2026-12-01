@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- Add revision-aware Copier provenance, questions, features and local release detection.
+- Compare literal template files, discover customization and feature dependency candidates, locate documentation, and diagnose compatibility.
+- Produce review-only copy/update plans without executing Copier or Jinja.
+- Add ten CLI/MCP operations, real generated-project tests and template inspection benchmarks.
+
 ## 0.5.1 (unreleased)
 
 - Add three minimal read-only forge operations: recent runs, failed runs and issues, via authenticated gh and tea subprocesses.

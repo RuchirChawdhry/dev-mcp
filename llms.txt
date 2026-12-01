@@ -11,3 +11,4 @@
 - [Code intelligence](docs/indexing.md): incremental indexing, ranked search, symbols and references
 - [Technology adapters](docs/adapters.md): Python, FastAPI, Svelte, SQLite and environment inspection
 - [Forge intelligence](docs/forge.md): recent Actions runs, failures and issues via gh/tea
+- [Copier intelligence](docs/copier.md): provenance, questions, features, local versions and review-only plans
