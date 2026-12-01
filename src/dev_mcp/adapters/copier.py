@@ -438,5 +438,22 @@ def compare_structure(project: Project, template: str | None = None, ref: str | 
     for path in actual:
         if path not in mapped and path not in {".copier-answers.yml", ".copier-answers.yaml", ".dev-mcp.yml"}:
             result.files.append(FileComparison(path=path, status="extra_candidate"))
+    # Compare only literal, non-rendered files. Never claim a modified Jinja file
+    # is a customization without an actual rendered baseline.
+    for item in result.files:
+        if item.status != "present" or not item.template_path:
+            continue
+        try:
+            expected = snap.read(item.template_path)
+            current = small_read(safe_file(project.root, item.path))
+            item.status = "identical" if current == expected else "modified"
+        except (ValueError, OSError):
+            item.status = "unknown"
+    for item in result.files:
+        result.counts[item.status] = result.counts.get(item.status, 0) + 1
+    result.files.sort(key=lambda item: (item.status not in {"modified", "missing"}, item.path))
+    result.truncated |= len(result.files) > limit
+    result.files = result.files[:limit]
     result.warnings.append("Static layout comparison only; rendered paths, exclusions and feature-dependent output may differ.")
+    result.warnings.append("Modified literal files and extra paths are customization candidates, not proof of user edits.")
     return result
