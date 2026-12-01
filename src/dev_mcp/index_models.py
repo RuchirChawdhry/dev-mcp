@@ -61,3 +61,17 @@ class Symbol(Model):
     line: int
     end_line: int
     method: Literal["ast", "heuristic"]
+
+
+class SymbolHit(Symbol):
+    project_id: str
+    path: str
+    language: str
+
+
+class SymbolSearch(Model):
+    query: str
+    project_ids: list[str] = Field(default_factory=list)
+    hits: list[SymbolHit] = Field(default_factory=list)
+    truncated: bool = False
+    warnings: list[str] = Field(default_factory=list)

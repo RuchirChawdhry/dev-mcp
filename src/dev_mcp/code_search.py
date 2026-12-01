@@ -2,7 +2,7 @@
 
 import re
 
-from .index_models import CodeHit, CodeSearch
+from .index_models import CodeHit, CodeSearch, SymbolHit, SymbolSearch
 from .index_store import IndexStore
 from .registry import Registry
 
@@ -61,4 +61,29 @@ def cross_project_search(store: IndexStore, registry: Registry, query: str, limi
     if len(ids) > 500:
         result.warnings.append("Cross-project search limited to 500 projects")
         result.truncated = True
+    return result
+
+
+def symbol_search(store: IndexStore, project_ids: list[str], query: str, kind: str | None = None,
+                  limit: int = 30) -> SymbolSearch:
+    validate_limit(limit)
+    if len(query) > 200 or (not query.strip() and kind is None):
+        raise ValueError("Supply a symbol name or kind")
+    if kind is not None and kind not in {"function", "class", "type", "interface", "component", "test"}:
+        raise ValueError("Unknown symbol kind")
+    result = SymbolSearch(query=query, project_ids=project_ids)
+    if not project_ids:
+        return result
+    placeholders = ",".join("?" for _ in project_ids)
+    with store.connect() as db:
+        rows = db.execute(
+            f"SELECT f.project_id,f.path,f.language,s.name,s.qualified_name,s.kind,s.line,s.end_line,s.method "
+            f"FROM symbols s JOIN files f ON f.id=s.file_id WHERE f.project_id IN ({placeholders}) "
+            "AND (? IS NULL OR s.kind=?) AND instr(lower(s.qualified_name),lower(?))>0 "
+            "ORDER BY CASE WHEN lower(s.name)=lower(?) THEN 0 WHEN instr(lower(s.name),lower(?))=1 THEN 1 ELSE 2 END,"
+            "f.project_id,f.path,s.line LIMIT ?",
+            (*project_ids, kind, kind, query, query, query, limit + 1),
+        ).fetchall()
+    result.truncated = len(rows) > limit
+    result.hits = [SymbolHit.model_validate(dict(row)) for row in rows[:limit]]
     return result
