@@ -17,8 +17,10 @@ from .models import (
     RegistryResult,
     Structure,
     TaskInventory,
+    TaskDetail,
 )
 from .registry import Registry
+from .taskfiles import inspect_task
 
 
 class DevelopmentService:
@@ -117,6 +119,10 @@ class DevelopmentService:
     def list_tasks(self, project: str | None = None) -> TaskInventory:
         """Inspect literal Taskfile commands, descriptions, and known includes."""
         return list_tasks(self.resolve(project))
+
+    def inspect_task(self, project: str, task: str) -> TaskDetail:
+        """Inspect a literal task declaration and its source without execution."""
+        return inspect_task(self.resolve(project), task)
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""

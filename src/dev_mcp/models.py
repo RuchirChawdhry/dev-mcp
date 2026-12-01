@@ -132,3 +132,12 @@ class ConfigResult(Model):
 class ErrorResult(Model):
     error: str
     detail: str
+
+
+class TaskDetail(Model):
+    project_id: str
+    task: TaskInfo
+    commands: list[str] = Field(default_factory=list)
+    dependencies: list[str] = Field(default_factory=list)
+    accepts_cli_args: bool = False
+    warnings: list[str] = Field(default_factory=list)
