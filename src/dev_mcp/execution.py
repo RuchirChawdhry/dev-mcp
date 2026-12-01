@@ -94,8 +94,30 @@ def execute(project: Project, name: str, timeout: int = 300, args: list[str] | N
                 start_new_session=os.name != "nt",
                 creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
             try:
-                result.exit_code = process.wait(timeout=timeout)
-                result.state = "succeeded" if result.exit_code == 0 else "failed"
+                deadline = time.monotonic() + timeout
+                while True:
+                    result.exit_code = process.poll()
+                    if result.exit_code is not None:
+                        result.state = "succeeded" if result.exit_code == 0 else "failed"
+                        break
+                    if store is not None and store.cancelled(result.id):
+                        terminate(process)
+                        result.state = "cancelled"
+                        result.cancel_requested = True
+                        result.exit_code = process.returncode
+                        break
+                    if time.monotonic() >= deadline:
+                        raise subprocess.TimeoutExpired(command, timeout)
+                    if os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > MAX_LOG_BYTES:
+                        terminate(process)
+                        result.state = "failed"
+                        result.detail = "Process exceeded output budget"
+                        result.exit_code = process.returncode
+                        break
+                    try:
+                        process.wait(timeout=min(0.25, max(0.01, deadline - time.monotonic())))
+                    except subprocess.TimeoutExpired:
+                        continue
             except subprocess.TimeoutExpired:
                 terminate(process)
                 result.state = "timed_out"

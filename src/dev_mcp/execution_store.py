@@ -46,3 +46,18 @@ class ExecutionStore:
             if not running_only or item.state == "running":
                 result.append(item)
         return result
+
+
+    def cancel(self, project_id: str, execution_id: str) -> bool:
+        with self.registry.connect() as db:
+            self._table(db)
+            return db.execute(
+                "UPDATE executions SET cancel_requested=1 WHERE id=? AND project_id=? AND state='running'",
+                (execution_id, project_id),
+            ).rowcount == 1
+
+    def cancelled(self, execution_id: str) -> bool:
+        with self.registry.connect() as db:
+            self._table(db)
+            row = db.execute("SELECT cancel_requested FROM executions WHERE id=?", (execution_id,)).fetchone()
+        return bool(row and row[0])

@@ -9,6 +9,7 @@ from .execution_store import ExecutionStore
 from .inspection import capabilities, executable_path, git_status, list_tasks, structure
 from .models import (
     Capabilities,
+    CancellationResult,
     ConfigResult,
     ContextSummary,
     Diagnostic,
@@ -139,6 +140,12 @@ class DevelopmentService:
     def running_tasks(self, project: str, limit: int = 20) -> list[ExecutionResult]:
         """List active invocations for the selected project."""
         return self.executions.list(self.resolve(project).id, limit, running_only=True)
+
+    def cancel_task(self, project: str, execution_id: str) -> CancellationResult:
+        """Request cancellation; the owning runner terminates its own process group."""
+        resolved = self.resolve(project)
+        requested = self.executions.cancel(resolved.id, execution_id)
+        return CancellationResult(project_id=resolved.id, execution_id=execution_id, requested=requested)
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""

@@ -159,3 +159,9 @@ class ExecutionResult(Model):
     output_truncated: bool = False
     cancel_requested: bool = False
     detail: str | None = None
+
+
+class CancellationResult(Model):
+    project_id: str
+    execution_id: str
+    requested: bool
