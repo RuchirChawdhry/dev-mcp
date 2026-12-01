@@ -15,3 +15,7 @@ Copier inspection is static and revision-aware. It reads local Git objects witho
 Agent context assembly uses bounded local metadata and instruction resolution. Explicit checkpoints are keyed by project/worktree, client and session in SQLite, with seven-day restore eligibility. Hook handlers rebuild live state and never parse transcripts.
 
 Package discovery uses typed responses from bounded native package-manager metadata calls, with official PyPI metadata as an exact-name fallback. No package installation or arbitrary command interface is exposed.
+
+## Agent-first interface boundary
+
+The agent is the intended user of both the CLI and MCP. The CLI is the complete machine-readable interface; MCP is an optional convenience adapter at runtime. Core services and client administration do not import FastMCP or the MCP SDK. The existing distribution retains FastMCP as a dependency for backward-compatible stdio installs, but CLI/core operations do not require loading it. Client configuration is CLI-only; see [MCP audit](mcp-audit.md).

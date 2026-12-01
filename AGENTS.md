@@ -1,9 +1,9 @@
 # Agent instructions
 
-Dev MCP is standalone developer infrastructure. Every capability must reduce agent time, tokens, exploration or errors.
+Dev MCP is standalone, agent-first developer infrastructure. The intended user is the agent, not the human. Every capability must reduce agent time, tokens, exploration or errors.
 
 - Use Python, uv, Cyclopts, FastMCP, Pydantic, ruamel.yaml, SQLite, pytest, pytest-json-ctrf and Ruff.
-- Put shared logic in services. CLI and MCP are adapters; preserve operation and output parity.
+- Put shared logic in the transport-independent core. CLI is the complete interface; MCP is a curated adapter. Every MCP tool has a CLI equivalent, but CLI commands do not automatically become MCP tools. Never import FastMCP or MCP SDK in core, execution, configuration or administration modules. Client installation, configuration and maintenance are CLI-only. Review docs/mcp-audit.md before expanding the MCP surface.
 - Never use process-global project selection or change cwd. Resolve a canonical project/worktree for each call.
 - Keep discovery static. Never execute Taskfiles, import application code or install dependencies during discovery.
 - Keep output bounded and machine readable. Do not report registry snapshots as live inspection.
