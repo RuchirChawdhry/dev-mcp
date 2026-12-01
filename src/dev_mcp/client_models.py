@@ -26,5 +26,4 @@ class ClientProbe(Model):
     client: AgentClient
     connected: bool
     tool_count: int = 0
-    doctor_ok: bool | None = None
     detail: str

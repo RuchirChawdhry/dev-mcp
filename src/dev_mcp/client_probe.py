@@ -27,14 +27,12 @@ def verify_client(client: AgentClient, override: str | None = None) -> ClientPro
             timeout=20,
         ) as connection:
             tools = await connection.list_tools()
-            result = await connection.call_tool("doctor")
-            data = result.structured_content or {}
+            result = await connection.call_tool("list_projects")
             return ClientProbe(
                 client=client,
                 connected=not result.is_error,
                 tool_count=len(tools),
-                doctor_ok=data.get("ok"),
-                detail="Local stdio probe; does not launch the agent client",
+                detail="Local stdio list_projects probe; does not launch the agent client",
             )
 
     try:

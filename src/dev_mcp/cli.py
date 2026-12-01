@@ -719,7 +719,7 @@ def client_verify(client: AgentClient, *, config_file: str | None = None, json: 
     from .client_probe import verify_client
 
     result = invoke_local(verify_client, json, client, config_file)
-    if not result.connected or result.doctor_ok is False:
+    if not result.connected:
         raise SystemExit(1)
 
 

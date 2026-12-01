@@ -180,34 +180,34 @@ def available_tools(project: Project) -> AgentTools:
         "dev-mcp packages search",
     )
     add(
-        "package_dependencies",
+        "package_deps",
         "Inspect declared package dependencies",
         "dev-mcp packages dependencies",
     )
-    add("package_documentation", "Find package reference links", "dev-mcp packages documentation")
+    add("search_package_docs", "Find package reference links", "dev-mcp packages documentation")
     add("project_context", "Discover project identity and stack", "dev-mcp project context")
     add("search_code", "Ranked source search before broad file reads", "dev-mcp search code")
     add("search_symbols", "Find declarations", "dev-mcp search symbols")
-    add("find_related_tests", "Find candidate tests", "dev-mcp search tests")
+    add("CLI: dev-mcp search tests", "Find candidate tests", "dev-mcp search tests")
     ops = capabilities(project).operations
     add("list_tasks", "Discover native project tasks", "dev-mcp tasks list", bool(ops))
     if ops:
         add(
-            "run_task",
+            "run_tasks",
             "Execute a public task only in a user-trusted project",
-            "dev-mcp tasks run",
+            "dev-mcp tasks run-many",
             bool(shutil.which("task")),
         )
     add("test_results", "Read existing CTRF/JUnit reports", "dev-mcp verification results")
     add(
-        "git_status",
+        "CLI: dev-mcp git status",
         "Inspect worktree state",
         "dev-mcp git status",
         project.git is not None and bool(shutil.which("git")),
     )
     if "fastapi" in project.stacks:
-        add("list_endpoints", "Find static routes and handlers", "dev-mcp api endpoints")
-        add("inspect_openapi", "Inspect saved OpenAPI artifact", "dev-mcp api contract")
+        add("list_api_endpoints", "Find static routes and handlers", "dev-mcp api endpoints")
+        add("CLI: dev-mcp api contract", "Inspect saved OpenAPI artifact", "dev-mcp api contract")
     if "svelte" in project.stacks:
         add("list_components", "Find reusable Svelte components", "dev-mcp ui components")
         add("list_pages", "Find pages and navigation", "dev-mcp ui pages")
@@ -217,17 +217,17 @@ def available_tools(project: Project) -> AgentTools:
         (project.root / name).is_file() for name in ("copier.yml", "copier.yaml")
     ):
         add(
-            "template_answers",
+            "CLI: dev-mcp copier answers",
             "Inspect Copier questions and feature flags",
             "dev-mcp copier answers",
         )
         add(
-            "template_status",
+            "CLI: dev-mcp copier status",
             "Inspect local template version availability",
             "dev-mcp copier status",
         )
         add(
-            "plan_update",
+            "CLI: dev-mcp copier plan-update",
             "Review a Copier update without executing it",
             "dev-mcp copier plan-update",
         )
