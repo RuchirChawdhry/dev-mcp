@@ -5,6 +5,7 @@ import re
 from .index_models import CodeHit, CodeSearch, ReferenceHit, ReferenceSearch, SymbolHit, SymbolSearch
 from .index_store import IndexStore
 from .registry import Registry
+from .symbols import is_test_path
 
 MAX_LIMIT = 100
 
@@ -109,13 +110,40 @@ def references(store: IndexStore, project_id: str, identifier: str, limit: int =
             "ORDER BY f.path,c.line LIMIT ?", (expression, project_id, MAX_REFERENCE_CHUNKS + 1),
         ).fetchall()
         result.truncated = len(rows) > MAX_REFERENCE_CHUNKS
+        test_symbols = {}
         for row in rows[:MAX_REFERENCE_CHUNKS]:
+            if tests_only:
+                if row["id"] not in test_symbols:
+                    test_symbols[row["id"]] = db.execute(
+                        "SELECT name,line,end_line,method FROM symbols WHERE file_id=? AND kind='test' ORDER BY line",
+                        (row["id"],),
+                    ).fetchall()
+                definitions = test_symbols[row["id"]]
+                if not is_test_path(row["path"]) and not definitions:
+                    continue
             for offset, raw in enumerate(row["text"].splitlines()):
                 if not pattern.search(raw):
                     continue
+                test_name = None
+                line_number = row["line"] + offset
+                if tests_only:
+                    for definition in definitions:
+                        if definition["line"] <= line_number <= definition["end_line"]:
+                            test_name = definition["name"]
+                        elif (definition["method"] == "heuristic" and is_test_path(row["path"])
+                              and 0 <= line_number - definition["line"] <= 100):
+                            test_name = definition["name"]
+                    if not is_test_path(row["path"]) and test_name is None:
+                        continue
                 if len(result.hits) >= limit:
                     result.truncated = True
                     return result
                 result.hits.append(ReferenceHit(project_id=project_id, path=row["path"],
-                    line=row["line"] + offset, snippet=raw.strip()[:400]))
+                    line=line_number, snippet=raw.strip()[:400], test_name=test_name))
+    return result
+
+
+def related_tests(store: IndexStore, project_id: str, identifier: str, limit: int = 50) -> ReferenceSearch:
+    result = references(store, project_id, identifier, limit, tests_only=True)
+    result.warnings.append("Candidate tests are inferred from test paths and discovered definitions, not coverage.")
     return result
