@@ -154,3 +154,20 @@ def test_cli_results(service, trusted_projects, fake_task):
         capture_output=True, text=True, check=True,
     )
     assert json.loads(result.stdout)["state"] == "succeeded"
+
+
+def test_execution_baseline(benchmark, service, trusted_projects, fake_task):
+    root = str(trusted_projects[0])
+    result = benchmark.pedantic(service.run_task, args=(root, "check"), rounds=5, iterations=1)
+    assert result.state == "succeeded"
+
+
+def test_direct_spawn_baseline(benchmark, trusted_projects, fake_task):
+    root = trusted_projects[0]
+    command = [str(fake_task), "--taskfile", str(root / "Taskfile.yml"), "check"]
+
+    def spawn():
+        return subprocess.run(command, cwd=root, capture_output=True, check=True)
+
+    result = benchmark.pedantic(spawn, rounds=5, iterations=1)
+    assert result.returncode == 0
