@@ -53,6 +53,12 @@ def python_symbols(text: str) -> list[Symbol]:
         def visit_ClassDef(self, node):
             self.definition(node, "class")
 
+        def visit_TypeAlias(self, node):
+            if len(symbols) < MAX_SYMBOLS:
+                name = node.name.id
+                symbols.append(Symbol(name=name, qualified_name=".".join([*self.scope, name]), kind="type",
+                                      line=node.lineno, end_line=node.end_lineno or node.lineno, method="ast"))
+
     try:
         Visitor().visit(tree)
     except RecursionError:
@@ -78,6 +84,13 @@ def extract_symbols(text: str, path: str, language: str) -> list[Symbol]:
                 match = re.match(pattern, raw)
                 if match:
                     break
+        if not match and language in {"typescript", "svelte", "vue", "kotlin", "java", "csharp", "go", "rust", "cpp", "c"}:
+            match = re.match(rf"^\s*(?:(?:export|public|private|internal|pub|abstract)\s+)*(interface|type|typealias|struct|enum|trait)\s+({IDENTIFIER})\b", raw)
+            if match:
+                kind = "interface" if match.group(1) in {"interface", "trait"} else "type"
+                name = match.group(2)
+                result.append(Symbol(name=name, qualified_name=name, kind=kind, line=line, end_line=line, method="heuristic"))
+                continue
         if match:
             name = match.group(1)
             result.append(Symbol(name=name, qualified_name=name, kind=kind, line=line, end_line=line,
