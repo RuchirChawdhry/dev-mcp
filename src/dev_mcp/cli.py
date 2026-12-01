@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from rich.console import Console
 from rich.pretty import Pretty
 
+from .forge_models import IssueState, RunLimit, RunScope
 from .models import ErrorResult
 from .service import DevelopmentService
 
@@ -25,6 +26,7 @@ api = App(name="api")
 ui = App(name="ui")
 database_app = App(name="database")
 environment_app = App(name="environment")
+forge_app = App(name="forge")
 for group in (
     projects,
     project_app,
@@ -40,6 +42,7 @@ for group in (
     ui,
     database_app,
     environment_app,
+    forge_app,
 ):
     app.command(group)
 
@@ -396,6 +399,24 @@ def dependency_status(project: str, *, limit: int = 150, json: bool = False):
 def service_status(project: str, *, probe: bool = False, json: bool = False):
     """Inspect configured loopback listeners and optional TCP reachability."""
     invoke(DevelopmentService.service_status, json, project, probe)
+
+
+@forge_app.command(name="runs")
+def recent_runs(project: str | None = None, *, scope: RunScope = "repo", limit: RunLimit = 5, json: bool = False):
+    """Show recent Actions runs."""
+    invoke(DevelopmentService.recent_runs, json, project, scope, limit)
+
+
+@forge_app.command(name="failures")
+def failing_runs(project: str | None = None, *, scope: RunScope = "repo", limit: RunLimit = 5, json: bool = False):
+    """Show recent failed Actions runs."""
+    invoke(DevelopmentService.failing_runs, json, project, scope, limit)
+
+
+@forge_app.command(name="issues")
+def list_issues(project: str | None = None, *, state: IssueState = "open", limit: int = 10, json: bool = False):
+    """Show repository issues."""
+    invoke(DevelopmentService.list_issues, json, project, state, limit)
 
 
 def main():
