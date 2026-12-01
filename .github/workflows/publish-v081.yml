@@ -1,0 +1,57 @@
+name: Publish v0.8.1
+on:
+  push:
+    branches: [release/v0.8.1]
+    paths: [.github/workflows/publish-v081.yml]
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'RuchirChawdhry/dev-mcp' && github.ref == 'refs/heads/release/v0.8.1'
+    runs-on: ubuntu-slim
+    timeout-minutes: 14
+    env:
+      UV_LOCKED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 2bdca2fad94c4a44c2c9ed3939eaf21d8f0d3502
+          persist-credentials: false
+      - uses: go-task/setup-task@70f2430ad412f838533de8c0515c749ffb2b8bd3
+        with:
+          version: '3.x'
+      - uses: RuchirChawdhry/ci-workflows/actions/python-checks@8e59ce7097a3e12ee853f81047d72889e9b325ad
+        with:
+          python-version: '3.12'
+          cli-command: dev-mcp
+          test-command: pytest --ctrf report.json
+      - name: Fail on deprecated MCP result access
+        run: uv run --locked pytest tests/test_mcp.py::test_standalone_stdio_transport -W error::DeprecationWarning -q
+      - name: Validate package
+        run: |
+          uv lock --check
+          git diff --exit-code -- uv.lock
+          uv build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-dist
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: validate
+    runs-on: ubuntu-slim
+    permissions:
+      contents: write
+    steps:
+      - name: Publish exact validated commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = "https://api.github.com/repos/RuchirChawdhry/dev-mcp/releases"
+          data = {"tag_name": "v0.8.1", "target_commitish": "2bdca2fad94c4a44c2c9ed3939eaf21d8f0d3502", "name": "v0.8.1", "body": "Patch release: replace deprecated CallToolResult.isError with is_error in the stdio transport test. Full suite and strict deprecation regression test passed.", "draft": False, "prerelease": False}
+          request = urllib.request.Request(url, data=json.dumps(data).encode(), headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"}, method="POST")
+          with urllib.request.urlopen(request, timeout=30) as response:
+              print(json.load(response)["html_url"])
+          PY
