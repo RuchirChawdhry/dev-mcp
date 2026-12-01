@@ -8,6 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from pydantic import Field
+
 from .config import load_global, load_project, resolve_config_path
 from .models import Model
 
@@ -16,7 +18,7 @@ class ProjectAnalysis(Model):
     project_id: str
     state: str
     detail: str = ""
-    payload: dict = {}
+    payload: dict = Field(default_factory=dict)
 
 
 # Restrict potentially executable project configuration to explicitly trusted projects.

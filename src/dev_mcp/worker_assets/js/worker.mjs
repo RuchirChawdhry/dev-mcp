@@ -43,8 +43,8 @@ function inspect(text, filename, lineOffset = 0) {
   for (const node of query(ts, 'Identifier')) {
     references.push({name: node.getText(ts), line: lineAt(text,node.getStart(ts))+lineOffset, kind:'identifier'});
   }
-  for (const node of query(ts, 'ImportDeclaration')) {
-    imports.push({name: node.moduleSpecifier.text, line: lineAt(text,node.getStart(ts))+lineOffset});
+  for (const node of parsed.program.body) {
+    if (node.type === 'ImportDeclaration') imports.push({name: node.source.value, line: lineAt(text,node.start)+lineOffset});
   }
   const lang = filename.endsWith('.tsx') ? Lang.Tsx : /\.(ts|mts|cts)$/.test(filename) ? Lang.TypeScript : Lang.JavaScript;
   const root = parse(lang, text).root();

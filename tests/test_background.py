@@ -103,6 +103,8 @@ def test_catalog_and_workers(service, git_project, binary):
     assert not publish(service.index, job, "done", result=analyze("python", job["path"], source))
     drain(service.index, "python", once=True)
     assert service.search_symbols(project.id, "changed").hits
+    refs = service.find_references(project.id, "changed")
+    assert refs.method == "ast"
     assert not service.search_symbols(project.id, "indexed").hits
     (git_project / "logic.py").unlink()
     assert catalog_once(service, binary, [git_project.parent])
@@ -136,3 +138,70 @@ def test_supervisor_once(service, git_project, binary):
     assert data["jobs"]["done"] >= 1
     assert not status(service).active
     assert service.search_symbols(str(git_project), "indexed", refresh_index=False).hits
+
+
+# Verify the actual JS/TS worker runtime and all three file-level parsers.
+def test_js_ast_engine():
+    path = os.environ.get("DEV_MCP_TEST_JS_WORKER")
+    if not path:
+        pytest.skip("Install the JS worker and set DEV_MCP_TEST_JS_WORKER")
+    result = analyze("typescript", "example.ts",
+                     "import { x } from './dep'; export function run(n: number) { return x(n); }", path)
+    assert result["engine"] == "oxc+tsquery+ast-grep"
+    assert any(row["name"] == "run" for row in result["symbols"])
+    assert any(row["name"] == "./dep" for row in result["imports"])
+    assert any(row["name"] == "x" for row in result["calls"])
+    svelte = analyze("svelte", "Panel.svelte", "<script lang='ts'>let x = 1;</script><p>{x}</p>", path)
+    assert any(row["kind"] == "component" for row in svelte["symbols"])
+
+
+# Verify PowerShell's own AST and PSScriptAnalyzer produce actual results.
+def test_powershell_ast_engine():
+    if not os.environ.get("DEV_MCP_TEST_PSSA"):
+        pytest.skip("Install PSScriptAnalyzer and set DEV_MCP_TEST_PSSA")
+    result = analyze("powershell", "example.ps1", "function Get-Example { Write-Host 'hello' }")
+    assert result["engine"] == "powershell-ast+PSScriptAnalyzer"
+    assert any(row["name"] == "Get-Example" for row in result["symbols"])
+    assert any(row["name"] == "Write-Host" for row in result["references"])
+    assert isinstance(result["diagnostics"], list)
+
+
+# Require opt-in and global trust before Knip may load project configuration.
+def test_knip_worker(service, git_project, binary):
+    from dev_mcp import knip_worker
+
+    path = os.environ.get("DEV_MCP_TEST_JS_WORKER")
+    if not path:
+        pytest.skip("Install the JS worker and set DEV_MCP_TEST_JS_WORKER")
+    (git_project / "package.json").write_text(
+        '{"name":"fixture","type":"module","scripts":{"start":"node index.js"}}', encoding="utf-8"
+    )
+    (git_project / "index.js").write_text("console.log('hello');\n", encoding="utf-8")
+    (git_project / ".dev-mcp.yml").write_text("index_knip: true\n", encoding="utf-8")
+    assert catalog_once(service, binary, [git_project.parent])
+    assert knip_worker.report(service, str(git_project)).state == "missing"
+    service.configuration.write_text("trusted_projects:\n  - " + json.dumps(str(git_project)) + "\n")
+    assert catalog_once(service, binary, [git_project.parent])
+    assert knip_worker.report(service, str(git_project)).state == "queued"
+    knip_worker.drain(service, path, once=True)
+    assert knip_worker.report(service, str(git_project)).state == "done"
+    with service.index.connect(write=True) as db:
+        db.execute("DELETE FROM service_state")
+
+
+# Prevent automatic service installation from modifying real user configuration in tests.
+def test_service_unit_dry_run(service, binary, tmp_path, monkeypatch):
+    if sys.platform != "linux":
+        pytest.skip("systemd user unit")
+    from dev_mcp import service_manager
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(service_manager, "installed_executable", lambda: "/tmp/dev-mcp")
+    planned = service_manager.install(binary, dry_run=True)
+    assert planned.action == "planned"
+    assert not planned.path.exists()
+    installed = service_manager.install(binary, start=False)
+    text = installed.path.read_text()
+    assert "ExecStart=" in text and "service" in text and "Restart=on-failure" in text
+    assert str(service.registry.path) in text
+    assert not service_manager.install(binary, start=False).changed
