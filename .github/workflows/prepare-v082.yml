@@ -42,3 +42,5 @@ jobs:
           command -v busctl
           command -v task
           uv run --locked pytest tests/test_session_env.py tests/test_mcp.py -W error::DeprecationWarning -q -rs
+
+# Assert the recovered bus address is actually present in the task environment.

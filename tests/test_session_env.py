@@ -119,7 +119,7 @@ def test_real_stdio_session_bus_recovery(tmp_path, monkeypatch, transport):
     root = tmp_path / "project"
     root.mkdir()
     (root / "Taskfile.yml").write_text(
-        "version: '3'\ntasks:\n  probe:\n    cmds:\n      - busctl --user list --no-pager --no-legend\n",
+        "version: '3'\ntasks:\n  probe:\n    cmds:\n      - printenv DBUS_SESSION_BUS_ADDRESS\n      - busctl --user list --no-pager --no-legend\n",
         encoding="utf-8",
     )
     config = tmp_path / "config.yml"
@@ -153,4 +153,5 @@ def test_real_stdio_session_bus_recovery(tmp_path, monkeypatch, transport):
         assert not response.is_error, response
         payload = response.structured_content or json.loads(response.content[0].text)
         assert payload["state"] == "succeeded", payload
+        assert f"unix:path={directory}/bus" in payload["stdout"]
         assert "org.freedesktop.DBus" in payload["stdout"]
