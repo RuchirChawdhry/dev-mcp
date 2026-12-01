@@ -28,7 +28,8 @@ def python_analysis(text):
     tree = ast.parse(text)
     refs = [
         {"name": node.id, "line": node.lineno, "kind": "identifier"}
-        for node in ast.walk(tree) if isinstance(node, ast.Name)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name)
     ]
     imports = []
     for node in ast.walk(tree):
@@ -36,8 +37,12 @@ def python_analysis(text):
             imports.extend({"name": alias.name, "line": node.lineno} for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             imports.append({"name": "." * node.level + (node.module or ""), "line": node.lineno})
-    return {"engine": "python-ast", "symbols": [s.model_dump() for s in python_symbols(text)],
-            "references": refs, "imports": imports}
+    return {
+        "engine": "python-ast",
+        "symbols": [s.model_dump() for s in python_symbols(text)],
+        "references": refs,
+        "imports": imports,
+    }
 
 
 # Walk native C/C++ grammars without invoking a compiler or reading headers.
@@ -51,39 +56,74 @@ def cpp_analysis(text, language):
     root = Parser(Language(grammar.language())).parse(raw).root_node
     symbols, refs, imports = [], [], []
     pending = [root]
-    kinds = {"function_definition": "function", "class_specifier": "class",
-             "struct_specifier": "type", "enum_specifier": "type", "type_definition": "type"}
+    kinds = {
+        "function_definition": "function",
+        "class_specifier": "class",
+        "struct_specifier": "type",
+        "enum_specifier": "type",
+        "type_definition": "type",
+    }
     while pending:
         node = pending.pop()
         pending.extend(reversed(node.named_children))
         if node.type in {"identifier", "field_identifier", "type_identifier"}:
-            refs.append({"name": node.text.decode("utf-8"), "line": node.start_point.row + 1,
-                         "kind": "identifier"})
+            refs.append(
+                {
+                    "name": node.text.decode("utf-8"),
+                    "line": node.start_point.row + 1,
+                    "kind": "identifier",
+                }
+            )
         if node.type == "preproc_include":
             path = node.child_by_field_name("path")
             if path:
-                imports.append({"name": path.text.decode("utf-8"), "line": node.start_point.row + 1})
+                imports.append(
+                    {"name": path.text.decode("utf-8"), "line": node.start_point.row + 1}
+                )
         if node.type not in kinds:
             continue
         name = node.child_by_field_name("name") or node.child_by_field_name("declarator")
         while name is not None and name.type not in {
-            "identifier", "field_identifier", "type_identifier", "qualified_identifier", "operator_name"
+            "identifier",
+            "field_identifier",
+            "type_identifier",
+            "qualified_identifier",
+            "operator_name",
         }:
             name = name.child_by_field_name("declarator") or name.child_by_field_name("name")
         if name is not None:
             label = name.text.decode("utf-8")
-            symbols.append({"name": label, "qualified_name": label, "kind": kinds[node.type],
-                            "line": node.start_point.row + 1, "end_line": node.end_point.row + 1,
-                            "method": "ast"})
-    return {"engine": "tree-sitter-" + language, "symbols": symbols, "references": refs,
-            "imports": imports, "diagnostics": [{"rule": "syntax-error"}] if root.has_error else []}
+            symbols.append(
+                {
+                    "name": label,
+                    "qualified_name": label,
+                    "kind": kinds[node.type],
+                    "line": node.start_point.row + 1,
+                    "end_line": node.end_point.row + 1,
+                    "method": "ast",
+                }
+            )
+    return {
+        "engine": "tree-sitter-" + language,
+        "symbols": symbols,
+        "references": refs,
+        "imports": imports,
+        "diagnostics": [{"rule": "syntax-error"}] if root.has_error else [],
+    }
 
 
 # Bound external parser time and output, passing only the indexed source on stdin.
 def external_analysis(command, payload):
     with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryFile() as output:
-        process = subprocess.run(command, input=json.dumps(payload).encode(), stdout=output,
-                                 stderr=subprocess.DEVNULL, cwd=directory, timeout=45, check=False)
+        process = subprocess.run(
+            command,
+            input=json.dumps(payload).encode(),
+            stdout=output,
+            stderr=subprocess.DEVNULL,
+            cwd=directory,
+            timeout=45,
+            check=False,
+        )
         if process.returncode:
             raise ValueError(f"Analyzer exited {process.returncode}")
         output.seek(0)
@@ -105,15 +145,25 @@ def analyze(language, path, text, js_worker=None):
         executable = shutil.which("pwsh")
         if not executable:
             raise FileNotFoundError("PowerShell not installed")
-        return external_analysis([executable, "-NoLogo", "-NoProfile", "-NonInteractive",
-                                  "-File", str(ASSETS / "powershell.ps1")],
-                                 {"path": path, "text": text})
+        return external_analysis(
+            [
+                executable,
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-File",
+                str(ASSETS / "powershell.ps1"),
+            ],
+            {"path": path, "text": text},
+        )
     if language in LANGUAGES["javascript"]:
         executable = shutil.which("node")
         if not executable or not js_worker or not Path(js_worker).is_file():
             raise FileNotFoundError("Install the JS worker dependencies and provide its entrypoint")
-        return external_analysis([executable, str(Path(js_worker).resolve())],
-                                 {"path": path, "text": text, "language": language})
+        return external_analysis(
+            [executable, str(Path(js_worker).resolve())],
+            {"path": path, "text": text, "language": language},
+        )
     raise NotImplementedError("No AST worker for this language")
 
 
@@ -134,18 +184,25 @@ def claim(store, worker):
         if not row:
             return None
         lease = time.time()
-        db.execute("UPDATE analysis_jobs SET state='running',updated_at=? WHERE file_id=?",
-                   (lease, row["file_id"]))
-        text = "\n".join(chunk[0] for chunk in db.execute(
-            "SELECT text FROM chunks WHERE file_id=? ORDER BY line", (row["file_id"],)))
+        db.execute(
+            "UPDATE analysis_jobs SET state='running',updated_at=? WHERE file_id=?",
+            (lease, row["file_id"]),
+        )
+        text = "\n".join(
+            chunk[0]
+            for chunk in db.execute(
+                "SELECT text FROM chunks WHERE file_id=? ORDER BY line", (row["file_id"],)
+            )
+        )
         return {**dict(row), "lease": lease}, text
 
 
 # Publish only if the catalog still points at the analyzed digest.
 def publish(store, job, state, detail="", result=None):
     with store.connect(write=True) as db:
-        live = db.execute("SELECT digest,state,updated_at FROM analysis_jobs WHERE file_id=?",
-                          (job["file_id"],)).fetchone()
+        live = db.execute(
+            "SELECT digest,state,updated_at FROM analysis_jobs WHERE file_id=?", (job["file_id"],)
+        ).fetchone()
         if not live or tuple(live) != (job["digest"], "running", job["lease"]):
             return False
         if result is not None:
@@ -156,19 +213,37 @@ def publish(store, job, state, detail="", result=None):
             db.executemany(
                 "INSERT INTO symbols(file_id,name,qualified_name,kind,line,end_line,method) "
                 "VALUES(?,?,?,?,?,?,?)",
-                [(job["file_id"], s.name, s.qualified_name, s.kind, s.line, s.end_line, s.method)
-                 for s in symbols],
+                [
+                    (job["file_id"], s.name, s.qualified_name, s.kind, s.line, s.end_line, s.method)
+                    for s in symbols
+                ],
             )
-            payload = {key: result.get(key, [])[:4000] for key in
-                       ("references", "imports", "diagnostics", "calls")}
+            payload = {
+                key: result.get(key, [])[:4000]
+                for key in ("references", "imports", "diagnostics", "calls")
+            }
             db.execute("DELETE FROM ast_refs WHERE file_id=?", (job["file_id"],))
-            db.executemany("INSERT OR IGNORE INTO ast_refs VALUES(?,?,?,?)",
-                [(job["file_id"], str(ref["name"])[:200], int(ref["line"]), str(ref.get("kind", "identifier"))[:50])
-                 for ref in payload["references"] if ref.get("name") and 0 < int(ref["line"])])
-            db.execute("INSERT OR REPLACE INTO analysis_details VALUES(?,?,?,?)",
-                       (job["file_id"], job["digest"], result["engine"], json.dumps(payload)))
-        db.execute("UPDATE analysis_jobs SET state=?,detail=?,updated_at=? WHERE file_id=?",
-                   (state, detail[:300], time.time(), job["file_id"]))
+            db.executemany(
+                "INSERT OR IGNORE INTO ast_refs VALUES(?,?,?,?)",
+                [
+                    (
+                        job["file_id"],
+                        str(ref["name"])[:200],
+                        int(ref["line"]),
+                        str(ref.get("kind", "identifier"))[:50],
+                    )
+                    for ref in payload["references"]
+                    if ref.get("name") and 0 < int(ref["line"])
+                ],
+            )
+            db.execute(
+                "INSERT OR REPLACE INTO analysis_details VALUES(?,?,?,?)",
+                (job["file_id"], job["digest"], result["engine"], json.dumps(payload)),
+            )
+        db.execute(
+            "UPDATE analysis_jobs SET state=?,detail=?,updated_at=? WHERE file_id=?",
+            (state, detail[:300], time.time(), job["file_id"]),
+        )
         return True
 
 

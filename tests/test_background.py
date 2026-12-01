@@ -23,7 +23,9 @@ def git_project(make_project):
     root = make_project("catalog-fixture")
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     (root / ".gitignore").write_text("ignored.py\n", encoding="utf-8")
-    (root / "logic.py").write_text("import os\n\ndef indexed():\n    return os.name\n", encoding="utf-8")
+    (root / "logic.py").write_text(
+        "import os\n\ndef indexed():\n    return os.name\n", encoding="utf-8"
+    )
     (root / "ignored.py").write_text("ignoredtoken", encoding="utf-8")
     (root / "omit.py").write_text("excludedtoken", encoding="utf-8")
     (root / ".dev-mcp.yml").write_text("index_exclude: [omit.py]\n", encoding="utf-8")
@@ -53,7 +55,12 @@ def test_central_database_migration(service, make_project):
     reopened = IndexStore(service.registry.path)
     with reopened.connect() as db:
         assert db.execute("SELECT count(*) FROM files").fetchone()[0] > 0
-        assert db.execute("SELECT count(*) FROM code_fts WHERE code_fts MATCH 'migrated'").fetchone()[0] == 1
+        assert (
+            db.execute("SELECT count(*) FROM code_fts WHERE code_fts MATCH 'migrated'").fetchone()[
+                0
+            ]
+            == 1
+        )
     with reopened.connect(write=True) as db:
         db.execute("DELETE FROM indexed_projects")
     with IndexStore(service.registry.path).connect() as db:
@@ -70,7 +77,9 @@ def test_discovery_scope(git_project, tmp_path):
 
 # Parse declarations and references using actual Python and C/C++ AST engines.
 def test_native_ast_engines():
-    py = analyze("python", "main.py", "import sys\nclass Engine:\n    def run(self): return sys.version\n")
+    py = analyze(
+        "python", "main.py", "import sys\nclass Engine:\n    def run(self): return sys.version\n"
+    )
     assert any(row["qualified_name"] == "Engine.run" for row in py["symbols"])
     assert py["imports"] == [{"name": "sys", "line": 1}]
     cpp = analyze("cpp", "main.cpp", "class Engine { public: int run() { return 1; } };")
@@ -105,9 +114,22 @@ def test_catalog_and_workers(service, git_project, binary):
 # Check CLI service lifecycle in one-shot mode and automatic workers.
 def test_supervisor_once(service, git_project, binary):
     result = subprocess.run(
-        [sys.executable, "-m", "dev_mcp", "service", "run", "--indexer", binary,
-         "--root", str(git_project.parent), "--once", "--json"],
-        capture_output=True, text=True, timeout=90,
+        [
+            sys.executable,
+            "-m",
+            "dev_mcp",
+            "service",
+            "run",
+            "--indexer",
+            binary,
+            "--root",
+            str(git_project.parent),
+            "--once",
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=90,
     )
     assert result.returncode == 0, result.stderr + result.stdout
     data = json.loads(result.stdout)

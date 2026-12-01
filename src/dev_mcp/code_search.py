@@ -122,8 +122,12 @@ MAX_REFERENCE_CHUNKS = 1000
 
 
 def references(
-    store: IndexStore, project_id: str, identifier: str, limit: int = 50, tests_only: bool = False,
-    prefer_ast: bool = False
+    store: IndexStore,
+    project_id: str,
+    identifier: str,
+    limit: int = 50,
+    tests_only: bool = False,
+    prefer_ast: bool = False,
 ) -> ReferenceSearch:
     validate_limit(limit)
     if (
@@ -142,10 +146,14 @@ def references(
     with store.connect() as db:
         ast_available = False
         if prefer_ast and not tests_only:
-            ast_available = db.execute(
-                "SELECT 1 FROM analysis_details a JOIN files f ON f.id=a.file_id "
-                "WHERE f.project_id=? AND a.digest=f.digest LIMIT 1", (project_id,)
-            ).fetchone() is not None
+            ast_available = (
+                db.execute(
+                    "SELECT 1 FROM analysis_details a JOIN files f ON f.id=a.file_id "
+                    "WHERE f.project_id=? AND a.digest=f.digest LIMIT 1",
+                    (project_id,),
+                ).fetchone()
+                is not None
+            )
         if ast_available:
             ast_rows = db.execute(
                 "SELECT DISTINCT f.path,r.line FROM ast_refs r JOIN files f ON f.id=r.file_id "
@@ -154,10 +162,16 @@ def references(
                 (project_id, identifier, limit + 1),
             ).fetchall()
             result.method = "ast"
-            result.warnings = ["AST identifier occurrences, not compiler-resolved references; lexical fallback for files without AST results."]
+            result.warnings = [
+                "AST identifier occurrences, not compiler-resolved references; lexical fallback for files without AST results."
+            ]
             result.truncated = len(ast_rows) > limit
-            result.hits = [ReferenceHit(project_id=project_id,path=row["path"],line=row["line"],
-                                        snippet=identifier) for row in ast_rows[:limit]]
+            result.hits = [
+                ReferenceHit(
+                    project_id=project_id, path=row["path"], line=row["line"], snippet=identifier
+                )
+                for row in ast_rows[:limit]
+            ]
         rows = db.execute(
             "SELECT f.id,f.path,c.line,c.text FROM code_fts JOIN chunks c ON c.id=code_fts.rowid "
             "JOIN files f ON f.id=c.file_id WHERE code_fts MATCH ? AND f.project_id=? "

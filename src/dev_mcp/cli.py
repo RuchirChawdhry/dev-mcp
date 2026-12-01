@@ -736,15 +736,23 @@ def client_verify(client: AgentClient, *, config_file: str | None = None, json: 
 @service_app.command(name="setup")
 def service_setup(source: str, *, json: bool = False):
     from .background import setup
+
     invoke_local(setup, json, source)
 
 
 # Run the supervisor independently of MCP.
 @service_app.command(name="run")
-def service_run(*, indexer: str | None = None, js_worker: str | None = None,
-                interval: int = 15, root: list[str] | None = None,
-                once: bool = False, json: bool = False):
+def service_run(
+    *,
+    indexer: str | None = None,
+    js_worker: str | None = None,
+    interval: int = 15,
+    root: list[str] | None = None,
+    once: bool = False,
+    json: bool = False,
+):
     from .background import run_service
+
     result = run_service(indexer, js_worker, interval, root, once)
     if result is not None:
         emit(result, json)
@@ -754,15 +762,23 @@ def service_run(*, indexer: str | None = None, js_worker: str | None = None,
 @service_app.command(name="status")
 def background_status(*, json: bool = False):
     from .background import status
+
     invoke(status, json)
 
 
 # Register a persistent user-level systemd service.
 @service_app.command(name="install")
-def service_install(*, indexer: str | None = None, js_worker: str | None = None,
-                    interval: int = 15, dry_run: bool = False, start: bool = True,
-                    json: bool = False):
+def service_install(
+    *,
+    indexer: str | None = None,
+    js_worker: str | None = None,
+    interval: int = 15,
+    dry_run: bool = False,
+    start: bool = True,
+    json: bool = False,
+):
     from .service_manager import install
+
     invoke_local(install, json, indexer, js_worker, interval, dry_run, start)
 
 
@@ -770,6 +786,7 @@ def service_install(*, indexer: str | None = None, js_worker: str | None = None,
 @service_app.command(name="control")
 def service_control(action: str, *, json: bool = False):
     from .service_manager import control
+
     invoke_local(control, json, action)
 
 

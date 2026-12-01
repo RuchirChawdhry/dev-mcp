@@ -43,7 +43,9 @@ def indexer_path(value=None):
 
 # Resolve the independently installed JS worker with its own node_modules.
 def js_path(value=None):
-    candidate = Path(value).expanduser() if value else user_data_path("dev-mcp") / "js" / "worker.mjs"
+    candidate = (
+        Path(value).expanduser() if value else user_data_path("dev-mcp") / "js" / "worker.mjs"
+    )
     return str(candidate.resolve()) if candidate.is_file() else None
 
 
@@ -58,13 +60,20 @@ def git_roots(roots, limit=200, depth=12):
             base = Path(directory)
             level = len(base.relative_to(root).parts)
             dirs[:] = sorted(
-                name for name in dirs
-                if level < depth and not name.startswith(".") and name.lower() not in SKIP_DIRS
+                name
+                for name in dirs
+                if level < depth
+                and not name.startswith(".")
+                and name.lower() not in SKIP_DIRS
                 and not (base / name).is_symlink()
                 and not getattr(base / name, "is_junction", lambda: False)()
             )
             marker = base / ".git"
-            if not marker.is_symlink() and (marker.is_dir() or marker.is_file()) and base not in seen:
+            if (
+                not marker.is_symlink()
+                and (marker.is_dir() or marker.is_file())
+                and base not in seen
+            ):
                 seen.add(base)
                 yield base
                 if len(seen) >= limit:
@@ -75,7 +84,9 @@ def git_roots(roots, limit=200, depth=12):
 def catalog_projects(service, roots=None):
     config = load_global(service.configuration)
     if roots is None:
-        roots = [resolve_config_path(p, service.configuration) for p in config.workspaces] or [Path.home()]
+        roots = [resolve_config_path(p, service.configuration) for p in config.workspaces] or [
+            Path.home()
+        ]
     projects = []
     for root in git_roots(roots, config.max_projects):
         try:
@@ -93,30 +104,45 @@ def catalog_projects(service, roots=None):
 # Publish service freshness for query clients and operational diagnostics.
 def heartbeat(service, detail):
     with service.index.connect(write=True) as db:
-        db.execute("INSERT INTO service_state VALUES('catalog',?,?) "
-                   "ON CONFLICT(name) DO UPDATE SET heartbeat=excluded.heartbeat,detail=excluded.detail",
-                   (time.time(), detail[:300]))
+        db.execute(
+            "INSERT INTO service_state VALUES('catalog',?,?) "
+            "ON CONFLICT(name) DO UPDATE SET heartbeat=excluded.heartbeat,detail=excluded.detail",
+            (time.time(), detail[:300]),
+        )
 
 
 # Return aggregate queue status without disclosing source text or environment values.
 def status(service):
     with service.index.connect() as db:
-        row = db.execute("SELECT heartbeat,detail FROM service_state WHERE name='catalog'").fetchone()
+        row = db.execute(
+            "SELECT heartbeat,detail FROM service_state WHERE name='catalog'"
+        ).fetchone()
         jobs = dict(db.execute("SELECT state,count(*) FROM analysis_jobs GROUP BY state"))
         projects = db.execute("SELECT count(*) FROM indexed_projects").fetchone()[0]
         files = db.execute("SELECT count(*) FROM files").fetchone()[0]
-    return BackgroundStatus(active=bool(row and time.time()-row[0]<120),database=service.index.path,
-                            heartbeat=row[0] if row else None, detail=row[1] if row else "",
-                            projects=projects, files=files, jobs=jobs)
+    return BackgroundStatus(
+        active=bool(row and time.time() - row[0] < 120),
+        database=service.index.path,
+        heartbeat=row[0] if row else None,
+        detail=row[1] if row else "",
+        projects=projects,
+        files=files,
+        jobs=jobs,
+    )
 
 
 # Dispatch a catalog cycle to the Go process using structured arguments.
 def catalog_once(service, binary, roots=None):
     projects = catalog_projects(service, roots)
     heartbeat(service, "cataloguing")
-    result = subprocess.run([binary, "--db", str(service.index.path)],
-                            input=json.dumps(projects), text=True, timeout=600,
-                            stdout=subprocess.PIPE, check=False)
+    result = subprocess.run(
+        [binary, "--db", str(service.index.path)],
+        input=json.dumps(projects),
+        text=True,
+        timeout=600,
+        stdout=subprocess.PIPE,
+        check=False,
+    )
     if result.stdout:
         print(result.stdout, end="", file=sys.stderr)
     heartbeat(service, "ready" if result.returncode == 0 else "catalog incomplete")
@@ -125,8 +151,15 @@ def catalog_once(service, binary, roots=None):
 
 # Supervise independent language processes and restart exited workers.
 def start_worker(service, worker, js_worker, once=False):
-    command = [sys.executable, "-m", "dev_mcp.worker", "--db", str(service.index.path),
-               "--worker", worker]
+    command = [
+        sys.executable,
+        "-m",
+        "dev_mcp.worker",
+        "--db",
+        str(service.index.path),
+        "--worker",
+        worker,
+    ]
     if js_worker:
         command += ["--js-worker", js_worker]
     if once:
@@ -144,6 +177,7 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
 
     stop = Event()
     workers = {}
+
     # Keep signal handling limited to the supervisor; children are stopped in finally.
     # Translate service termination into orderly child shutdown.
     def shutdown(_signal, _frame):
@@ -153,13 +187,17 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
         row = db.execute("SELECT heartbeat FROM service_state WHERE name='catalog'").fetchone()
         if row and time.time() - row[0] < 120:
             raise ValueError("A catalog service already owns this database")
-        db.execute("INSERT OR REPLACE INTO service_state VALUES('catalog',?,'starting')", (time.time(),))
+        db.execute(
+            "INSERT OR REPLACE INTO service_state VALUES('catalog',?,'starting')", (time.time(),)
+        )
 
     # Keep the ownership lease alive even during long catalog cycles.
     def pulse():
         while not stop.wait(10):
             with service.index.connect(write=True) as db:
-                db.execute("UPDATE service_state SET heartbeat=? WHERE name='catalog'", (time.time(),))
+                db.execute(
+                    "UPDATE service_state SET heartbeat=? WHERE name='catalog'", (time.time(),)
+                )
 
     old_handlers = {sig: signal.signal(sig, shutdown) for sig in (signal.SIGINT, signal.SIGTERM)}
     thread = Thread(target=pulse, daemon=True)
@@ -200,7 +238,10 @@ def run_service(indexer=None, js_worker=None, interval=15, roots=None, once=Fals
 # Build and install only Dev MCP's own Go and JS worker dependencies.
 def setup(source):
     root = Path(source).expanduser().resolve()
-    if not (root / "indexer/go.mod").is_file() or not (root / "src/dev_mcp/worker_assets/js/package.json").is_file():
+    if (
+        not (root / "indexer/go.mod").is_file()
+        or not (root / "src/dev_mcp/worker_assets/js/package.json").is_file()
+    ):
         raise ValueError("Provide a Dev MCP v1.0 source checkout")
     destination = user_data_path("dev-mcp")
     binary = destination / "bin" / ("dev-mcp-indexer.exe" if os.name == "nt" else "dev-mcp-indexer")

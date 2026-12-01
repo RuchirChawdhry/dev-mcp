@@ -27,21 +27,34 @@ def quote(value):
     value = str(value)
     if any(char in value for char in "\n\r\0"):
         raise ValueError("Invalid service argument")
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"'
+    return (
+        '"'
+        + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
+        + '"'
+    )
 
 
 # Resolve the current user's systemd configuration directory.
 def unit_path():
     if sys.platform != "linux":
         raise ValueError("Native service registration currently supports Linux systemd --user")
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd/user" / UNIT
+    return (
+        Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd/user" / UNIT
+    )
 
 
 # Construct a user unit using the installed executable and selected worker paths.
 def unit_text(indexer, js_worker, interval):
     service = DevelopmentService()
-    command = [installed_executable(), "service", "run", "--indexer", indexer_path(indexer),
-               "--interval", str(interval)]
+    command = [
+        installed_executable(),
+        "service",
+        "run",
+        "--indexer",
+        indexer_path(indexer),
+        "--interval",
+        str(interval),
+    ]
     worker = js_path(js_worker)
     if worker:
         command += ["--js-worker", worker]
@@ -50,12 +63,24 @@ def unit_text(indexer, js_worker, interval):
         "DEV_MCP_REGISTRY=" + str(service.registry.path),
         "PATH=" + os.environ.get("PATH", ""),
     ]
-    return "\n".join([MARKER, "[Unit]", "Description=Dev MCP continuous code intelligence",
-        "After=default.target", "[Service]", "Type=simple",
-        "ExecStart=" + " ".join(quote(arg) for arg in command),
-        *["Environment=" + quote(value) for value in env],
-        "Restart=on-failure", "RestartSec=5", "UMask=0077",
-        "[Install]", "WantedBy=default.target", ""])
+    return "\n".join(
+        [
+            MARKER,
+            "[Unit]",
+            "Description=Dev MCP continuous code intelligence",
+            "After=default.target",
+            "[Service]",
+            "Type=simple",
+            "ExecStart=" + " ".join(quote(arg) for arg in command),
+            *["Environment=" + quote(value) for value in env],
+            "Restart=on-failure",
+            "RestartSec=5",
+            "UMask=0077",
+            "[Install]",
+            "WantedBy=default.target",
+            "",
+        ]
+    )
 
 
 # Prevent accidental replacement of unrelated user-created units.
@@ -77,15 +102,18 @@ def install(indexer=None, js_worker=None, interval=15, dry_run=False, start=True
     path = unit_path()
     previous = read_unit(path)
     content = unit_text(indexer, js_worker, interval)
-    result = UnitResult(path=path, action="planned" if dry_run else "installed",
-                        changed=previous != content)
+    result = UnitResult(
+        path=path, action="planned" if dry_run else "installed", changed=previous != content
+    )
     if dry_run:
         return result
     path.parent.mkdir(parents=True, exist_ok=True)
     if previous != content:
         temp = None
         try:
-            with NamedTemporaryFile(mode="w",encoding="utf-8",dir=path.parent,delete=False) as stream:
+            with NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=path.parent, delete=False
+            ) as stream:
                 temp = Path(stream.name)
                 stream.write(content)
             if read_unit(path) != previous:
@@ -95,8 +123,8 @@ def install(indexer=None, js_worker=None, interval=15, dry_run=False, start=True
             if temp:
                 temp.unlink(missing_ok=True)
     if start:
-        subprocess.run(["systemctl","--user","daemon-reload"], check=True,timeout=30)
-        subprocess.run(["systemctl","--user","enable","--now",UNIT], check=True,timeout=30)
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True, timeout=30)
+        subprocess.run(["systemctl", "--user", "enable", "--now", UNIT], check=True, timeout=30)
         result.started = True
     return result
 
@@ -106,12 +134,14 @@ def control(action):
     path = unit_path()
     if read_unit(path) is None:
         raise ValueError("Dev MCP user service not installed")
-    if action not in {"start","stop","restart","uninstall"}:
+    if action not in {"start", "stop", "restart", "uninstall"}:
         raise ValueError("Unsupported service action")
     if action == "uninstall":
-        subprocess.run(["systemctl","--user","disable","--now",UNIT], check=True,timeout=30)
+        subprocess.run(["systemctl", "--user", "disable", "--now", UNIT], check=True, timeout=30)
         path.unlink()
-        subprocess.run(["systemctl","--user","daemon-reload"], check=True,timeout=30)
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True, timeout=30)
     else:
-        subprocess.run(["systemctl","--user",action,UNIT], check=True,timeout=30)
-    return UnitResult(path=path,action=action,changed=True,started=action in {"start","restart"})
+        subprocess.run(["systemctl", "--user", action, UNIT], check=True, timeout=30)
+    return UnitResult(
+        path=path, action=action, changed=True, started=action in {"start", "restart"}
+    )
