@@ -15,7 +15,7 @@ uv run dev-mcp projects list --json
 uv run dev-mcp project context ./ --json
 ```
 
-Install the released version from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.8.1"`. The package is not yet published to PyPI.
+Install the released version from its Git tag with `uv tool install "git+https://github.com/RuchirChawdhry/dev-mcp.git@v0.8.2"`. The package is not yet published to PyPI.
 
 ## Agent integration
 
@@ -79,3 +79,5 @@ Use `dev-mcp agent context . --json` for compact onboarding, `agent instructions
 ## Package discovery
 
 Use `dev-mcp packages search`, `dev-mcp packages dependencies` and `dev-mcp packages documentation` to discover existing libraries before implementing new functionality. See [package discovery](docs/packages.md) for ecosystem coverage and limitations.
+
+For Linux user-session commands through Codex, see [MCP environment forwarding](docs/execution.md#linux-user-session-commands-through-mcp). Missing standard user-bus variables can be recovered automatically for task subprocesses.
