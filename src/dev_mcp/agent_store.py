@@ -1,0 +1,66 @@
+"""Explicit, session-scoped agent checkpoints in the local registry."""
+
+import re
+import time
+
+from .agent_models import AgentClient, Snapshot
+from .execution import redact
+from .models import Project
+from .registry import Registry
+from .agent_context import instruction_files
+
+TTL_SECONDS = 7 * 24 * 60 * 60
+
+
+def validate_session(client: AgentClient, session: str) -> None:
+    if client not in {"codex", "claude"} or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,150}", session):
+        raise ValueError("Invalid client/session identifier")
+
+
+class SnapshotStore:
+    def __init__(self, registry: Registry):
+        self.registry = registry
+
+    def prepare(self, db):
+        db.execute("CREATE TABLE IF NOT EXISTS agent_snapshots ("
+                   "project_id TEXT NOT NULL, client TEXT NOT NULL, session TEXT NOT NULL, "
+                   "saved_at REAL NOT NULL, payload TEXT NOT NULL, "
+                   "PRIMARY KEY(project_id,client,session))")
+
+    def save(self, project: Project, client: AgentClient, session: str,
+             task: str | None = None, target: str | None = None,
+             completed: list[str] | None = None, next_steps: list[str] | None = None) -> Snapshot:
+        validate_session(client, session)
+        if task is not None and (not task.strip() or len(task) > 500):
+            raise ValueError("Task must contain 1–500 characters")
+        for values in (completed or [], next_steps or []):
+            if len(values) > 10 or any(len(value) > 300 for value in values):
+                raise ValueError("Maximum 10 checkpoint entries of 300 characters each")
+        instructions = instruction_files(project, target)
+        snap = Snapshot(project_id=project.id, client=client, session=session, saved_at=time.time(),
+            task=redact(task) if task else None, target=target,
+            completed=[redact(value) for value in completed or []],
+            next_steps=[redact(value) for value in next_steps or []],
+            instruction_hashes={item.path: item.sha256 for item in instructions.files})
+        with self.registry.connect() as db:
+            self.prepare(db)
+            db.execute("DELETE FROM agent_snapshots WHERE saved_at < ?", (time.time() - TTL_SECONDS,))
+            db.execute("INSERT INTO agent_snapshots VALUES(?,?,?,?,?) "
+                "ON CONFLICT(project_id,client,session) DO UPDATE SET saved_at=excluded.saved_at,payload=excluded.payload",
+                (project.id, client, session, snap.saved_at, snap.model_dump_json()))
+        return snap
+
+    def load(self, project: Project, client: AgentClient, session: str) -> Snapshot | None:
+        validate_session(client, session)
+        with self.registry.connect() as db:
+            self.prepare(db)
+            row = db.execute("SELECT payload FROM agent_snapshots WHERE project_id=? AND client=? "
+                "AND session=? AND saved_at>=?", (project.id, client, session, time.time() - TTL_SECONDS)).fetchone()
+        return Snapshot.model_validate_json(row[0]) if row else None
+
+    def clear(self, project: Project, client: AgentClient, session: str) -> bool:
+        validate_session(client, session)
+        with self.registry.connect() as db:
+            self.prepare(db)
+            return db.execute("DELETE FROM agent_snapshots WHERE project_id=? AND client=? AND session=?",
+                (project.id, client, session)).rowcount == 1

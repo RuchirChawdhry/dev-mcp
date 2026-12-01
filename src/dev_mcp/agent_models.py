@@ -59,3 +59,22 @@ class AgentContext(AdapterResult):
     included: list[str] = Field(default_factory=list)
     omitted: list[str] = Field(default_factory=list)
     target: str | None = None
+
+
+class Snapshot(Model):
+    project_id: str
+    client: AgentClient
+    session: str
+    saved_at: float
+    target: str | None = None
+    task: str | None = None
+    completed: list[str] = Field(default_factory=list)
+    next_steps: list[str] = Field(default_factory=list)
+    instruction_hashes: dict[str, str] = Field(default_factory=dict)
+
+
+class RestoredContext(AdapterResult):
+    context: AgentContext
+    snapshot_found: bool = False
+    saved_at: float | None = None
+    changed_instructions: list[str] = Field(default_factory=list)
