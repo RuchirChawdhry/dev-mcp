@@ -37,3 +37,5 @@ Project index_exclude patterns can exclude additional source paths from the loca
 Optional framework adapter fields: openapi_path, generated_types_path, database_paths and services. See [technology adapters](adapters.md).
 
 Optional forge_provider and forge_remote select the forge for a project. See [forge intelligence](forge.md).
+
+Optional copier_template selects a local template checkout; copier_answers_file selects a workspace-relative answers file. See [Copier intelligence](copier.md).

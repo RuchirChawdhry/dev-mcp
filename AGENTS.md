@@ -20,3 +20,5 @@ Dev MCP is standalone developer infrastructure. Every capability must reduce age
 - Prefer technology adapter tools for framework inspection. Do not interpret static routes, heuristic component usage or saved contracts as live runtime truth. Read docs/adapters.md.
 
 - Use recent_runs, failing_runs and list_issues for concise forge status. Use the native gh or tea CLI for other forge operations; do not add generic forge command wrappers. See docs/forge.md.
+
+- Use template_origin, template_answers, template_features and template_status for Copier-generated projects. Review plan_update before a deliberate native Copier update; never recopy over an existing project or automatically trust template code. Read docs/copier.md.

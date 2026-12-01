@@ -67,3 +67,7 @@ Recursive local Taskfile discovery, operation provenance, static project metadat
 ## Forge intelligence
 
 Use `dev-mcp forge runs`, `dev-mcp forge failures` and `dev-mcp forge issues` for concise repository/account summaries via your authenticated gh or tea CLI. See [forge adapter](docs/forge.md).
+
+## Copier intelligence
+
+Inspect recorded template provenance, questions, feature flags, local updates, literal customization candidates and generation/update plans. See [Copier adapter](docs/copier.md). Dev MCP does not execute Copier rendering or update commands.
