@@ -88,6 +88,7 @@ class Candidate:
     language: str
 
 
+# Map file extensions to the supported structural analysis language.
 def language_for(path: Path) -> str | None:
     if path.name == "CMakeLists.txt":
         return "cmake"
@@ -259,6 +260,7 @@ def scan(
     return candidates, complete, skipped, warnings
 
 
+# Validate a changed file against its enumerated metadata before decoding it.
 def read_source(project: Project, candidate: Candidate) -> tuple[str, str]:
     path = project.root / candidate.path
     if path.resolve() != path:
@@ -340,6 +342,7 @@ def replace_content(
     db.executemany("DELETE FROM chunks WHERE id=?", [(row[0],) for row in old_chunks.values()])
 
 
+# Aggregate the currently committed index state.
 def stats_from_db(db, project_id: str) -> IndexStats:
     meta = db.execute("SELECT * FROM indexed_projects WHERE project_id=?", (project_id,)).fetchone()
     if meta is None:
@@ -537,7 +540,27 @@ def refresh(store: IndexStore, project: Project, force: bool = False) -> IndexRe
     return result
 
 
-# Update only paths whose membership was already established by reconciliation.
+# Check new paths in one Git subprocess without enumerating the whole repository.
+def ignored_paths(project: Project, paths: set[str]) -> set[str]:
+    git = shutil.which("git")
+    if git is None:
+        raise ValueError("Git unavailable")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    result = subprocess.run(
+        [git, "-c", "core.fsmonitor=false", "check-ignore", "-z", "--stdin"],
+        input=b"".join(os.fsencode(path) + b"\0 for path in paths),
+        cwd=project.root,
+        env=env,
+        capture_output=True,
+        timeout=15,
+    )
+    if result.returncode not in (0, 1):
+        raise ValueError("Git ignore check failed")
+    return set(nul_paths(result.stdout))
+
+
+# Update only notified files, reconciling exceptional directory and policy events.
 def refresh_paths(
     store: IndexStore, project: Project, paths: set[str], excludes: list[str]
 ) -> IndexRefresh:
@@ -559,11 +582,20 @@ def refresh_paths(
     removed = set()
     for relative in paths:
         path = project.root / relative
-        if path.is_dir() or not language_for(path):
+        if path.is_dir():
             return refresh(store, project)
         if not path.exists() and relative not in known:
-            # A removed directory with a source-like suffix can contain indexed files.
-            return refresh(store, project)
+            # Only a deleted subtree containing indexed files requires reconciliation.
+            prefix = relative + "/"
+            with store.connect() as db:
+                descendant = db.execute(
+                    "SELECT 1 FROM files WHERE project_id=? AND substr(path,1,?)=? LIMIT 1",
+                    (project.id, len(prefix), prefix),
+                ).fetchone()
+            if descendant:
+                return refresh(store, project)
+        if not language_for(path):
+            continue
         if not permitted(relative, excludes):
             removed.add(relative)
             continue
@@ -575,11 +607,18 @@ def refresh_paths(
             return refresh(store, project)
         if candidate is None:
             removed.add(relative)
-        elif project.git is not None and relative not in known:
-            # New Git paths require authoritative ignore/tracking reconciliation.
-            return refresh(store, project)
         else:
             candidates[relative] = candidate
+    new_paths = candidates.keys() - known
+    if project.git is not None and new_paths:
+        try:
+            for relative in ignored_paths(project, new_paths):
+                candidates.pop(relative, None)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return refresh(store, project)
+    if not candidates and not removed:
+        with store.connect() as db:
+            return IndexRefresh(stats=stats_from_db(db, project.id))
     started = time.monotonic()
     generation = begin_refresh(store, project)
     result = apply_refresh(
@@ -597,6 +636,7 @@ def refresh_paths(
     return result
 
 
+# Compare the saved inventory with disk only for explicit live statistics.
 def index_stats(store: IndexStore, project: Project, live: bool = True) -> IndexStats:
     with store.connect() as db:
         result = stats_from_db(db, project.id)
@@ -627,6 +667,7 @@ def index_stats(store: IndexStore, project: Project, live: bool = True) -> Index
     return result
 
 
+# Remove a project's index without deleting its registry record.
 def clear_index(store: IndexStore, project: Project) -> IndexStats:
     """Remove indexed source and symbols for one project, not its registry record."""
     with store.connect(write=True) as db:

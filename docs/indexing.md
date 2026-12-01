@@ -10,6 +10,7 @@ Dev MCP v0.4 uses a persistent, local SQLite WAL source index and FTS5 BM25 sear
 | dev-mcp index stats PROJECT | CLI-only |
 | dev-mcp index clear PROJECT | CLI-only |
 | dev-mcp index watch PROJECT | CLI-only |
+| dev-mcp index daemon | CLI-only |
 | dev-mcp search code PROJECT QUERY | search_code |
 | dev-mcp search projects QUERY | CLI-only |
 | dev-mcp search symbols PROJECT [QUERY] | search_symbols |
@@ -40,7 +41,9 @@ Project-specific searches refresh incrementally by default; use the snapshot opt
 
 Refresh compares file size and nanosecond modification time, hashes changed files, and replaces obsolete chunks and symbols transactionally. Renames/deletes remove prior entries. Force refresh with `--force` to handle edits that preserve size and mtime. Freshness is based on the allowed file inventory, not Git commit identity. Incomplete scans are reported and may retain unseen prior entries. Index stats provide file, chunk, symbol and byte counts, changed/removed estimates and warnings.
 
-The watcher is an explicitly started CLI-only foreground command (1–300 seconds) using watchfiles native notifications with debouncing, initial refresh and final reconciliation. It is not a daemon. It checks the inventory after relevant changes; unchanged source is not re-read.
+The bounded watcher uses native notifications, cached exclusions and path-specific updates. It reconciles at startup, shutdown, directory changes and Git/ignore policy changes. New Git source paths use a batched ignore check; ordinary edits do not enumerate Git.
+
+Run `dev-mcp index daemon` under a service supervisor to continuously discover, register and index Git repositories inside configured workspace roots. This does not grant execution trust. Stop with the supervisor or Ctrl+C. The daemon runs in the foreground for supervision; it does not install itself as an OS service. Workspace changes require restarting it. Standalone searches still reconcile by default; use `--no-refresh-index` or `refresh_index=false` for daemon-backed snapshot queries.
 
 Git checkouts use tracked plus non-ignored untracked files. Non-Git directories use a conservative walk, not full gitignore semantics. Common generated and hidden directories, credential-like names, lockfiles, unsupported extensions, symlinks and large files are excluded. Limits: 512 KiB per source file, 10,000 candidates, 64 MiB candidate source, 100,000 scanned entries, 100 returned hits, 2,000 symbols per file. Binary and non-UTF-8 files are skipped. The limits are intended to keep agent calls bounded; large projects may be incomplete. No credentials detection can guarantee that ordinary source files do not contain secrets. Do not index repositories containing sensitive source unless authorized. An optional project manifest can exclude additional paths:
 

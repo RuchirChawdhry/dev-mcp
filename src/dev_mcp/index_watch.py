@@ -42,7 +42,6 @@ class ProjectWatcher:
         candidate = Path(relative)
         return permitted(relative, self.excludes) and (
             language_for(candidate) is not None
-            or not candidate.suffix
             or Path(path).is_dir()
             or change == 3
         )

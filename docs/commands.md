@@ -15,6 +15,7 @@ Every inspection operation returns a typed response. Pass --json for machine-rea
 | dev-mcp tasks list [PROJECT] | list_tasks |
 | dev-mcp git status [PROJECT] | CLI-only |
 | dev-mcp doctor | CLI-only |
+| dev-mcp index daemon | CLI-only |
 | dev-mcp context summary [PROJECT] | compact_context |
 
 PROJECT is a registered ID, unique registered name or explicit path. Use ./relative for an explicit relative path. Discovery accepts --max-depth and --register. Structure accepts --max-depth and --limit. Registry changes are explicit. Discovery without a path scans configured workspace roots or the current directory.

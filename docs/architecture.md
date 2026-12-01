@@ -21,3 +21,7 @@ Package discovery uses typed responses from bounded native package-manager metad
 The agent is the intended user of both the CLI and MCP. The CLI is the complete machine-readable interface; MCP is an optional convenience adapter at runtime. Core services and client administration do not import FastMCP or the MCP SDK. The existing distribution retains FastMCP as a dependency for backward-compatible stdio installs, but CLI/core operations do not require loading it. Client configuration is CLI-only; see [MCP audit](mcp-audit.md).
 
 The approved MCP interface exposes exactly 28 tools; see the authoritative inventory in mcp-audit.md. All existing CLI operations remain available.
+
+## Persistent filesystem indexing
+
+The CLI-only `index daemon` command watches configured workspace roots, discovers Git repositories, registers their static metadata and processes native file notifications. Source reads are concurrent and committed in bounded batches; ordinary edits preserve unchanged derived rows. The current implementation remains Python and is a transitional foundation for the planned Go indexer. See [indexing](indexing.md).
