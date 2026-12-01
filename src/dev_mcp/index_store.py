@@ -27,6 +27,20 @@ CREATE TABLE IF NOT EXISTS symbols (
 );
 CREATE INDEX IF NOT EXISTS symbols_file ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS symbols_name ON symbols(name COLLATE NOCASE);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS code_fts USING fts5(
+    text, content='chunks', content_rowid='id', tokenize='unicode61'
+);
+CREATE TRIGGER IF NOT EXISTS chunks_ai AFTER INSERT ON chunks BEGIN
+    INSERT INTO code_fts(rowid,text) VALUES (new.id,new.text);
+END;
+CREATE TRIGGER IF NOT EXISTS chunks_ad AFTER DELETE ON chunks BEGIN
+    INSERT INTO code_fts(code_fts,rowid,text) VALUES ('delete',old.id,old.text);
+END;
+CREATE TRIGGER IF NOT EXISTS chunks_au AFTER UPDATE ON chunks BEGIN
+    INSERT INTO code_fts(code_fts,rowid,text) VALUES ('delete',old.id,old.text);
+    INSERT INTO code_fts(rowid,text) VALUES (new.id,new.text);
+END;
 """
 
 
