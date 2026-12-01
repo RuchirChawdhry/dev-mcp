@@ -53,11 +53,16 @@ def js_path(value=None):
 # Discover normal Git checkouts and worktrees without traversing symlinks or generated trees.
 def git_roots(roots, limit=200, depth=12):
     seen = set()
+    visited = 0
     for root in roots:
         root = Path(root).expanduser().resolve()
         if not root.is_dir():
             continue
         for directory, dirs, _ in os.walk(root, followlinks=False):
+            visited += 1
+            if visited > 100_000:
+                print("Git discovery directory limit reached", file=sys.stderr)
+                return
             base = Path(directory)
             level = len(base.relative_to(root).parts)
             dirs[:] = sorted(

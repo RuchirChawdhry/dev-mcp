@@ -48,10 +48,9 @@ func catalog(db *sql.DB, p project) (result, error) {
 			lang = "cmake"
 		}
 		if lang == "" {
-			continue
+			lang = "text"
 		}
-		path, info, e := safeFile(p.Root, name)
-		_ = path
+		_, info, e := safeFile(p.Root, name)
 		prior, exists := old[name]
 		if e != nil {
 			out.Skipped++

@@ -35,6 +35,7 @@ jobs:
           test-command: pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json
       - name: Verify unchanged lockfile and build
         run: |
+          uv run --locked python tools/check_function_comments.py
           uv lock --check
           git diff --exit-code -- uv.lock
           uv build

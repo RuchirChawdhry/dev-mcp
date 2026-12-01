@@ -68,7 +68,6 @@ def unit_text(indexer, js_worker, interval):
             MARKER,
             "[Unit]",
             "Description=Dev MCP continuous code intelligence",
-            "After=default.target",
             "[Service]",
             "Type=simple",
             "ExecStart=" + " ".join(quote(arg) for arg in command),

@@ -28,3 +28,6 @@ Dev MCP is standalone, agent-first developer infrastructure. The intended user i
 - Before reinventing common functionality, use search_packages, package_deps and search_package_docs. These inspect metadata only; do not confuse registry declarations with installed dependencies. See docs/packages.md.
 
 - MCP exposes exactly the approved 28 tools in docs/mcp-audit.md. Do not add aliases or expose CLI-only commands without explicit user approval. All existing functionality remains in the CLI.
+
+- Before every named function, add a short intent comment explaining why it exists. Keep functions small and modular. Run `uv run python tools/check_function_comments.py`; no uncommented Python functions are accepted. Preserve Go/JS function intent comments as well.
+- Keep the catalog in Go and independent of language AST analysis. Workers publish only matching digests and leases to the central database; never run untrusted project configuration. See docs/background-service.md.

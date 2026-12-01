@@ -6,7 +6,7 @@ Discovery recognizes Git checkouts, worktrees, explicit project manifests, Copie
 
 Trust boundary: the local stdio client has access to the user's filesystem. Registration does not sandbox paths or authorize future code execution. Only globally trusted project roots may execute public Taskfile tasks. Static discovery does not run project commands. Git status uses Git with fsmonitor disabled and optional locks off. No arbitrary shell or network tools are included. Do not expose the server publicly.
 
-v0.2 hardens discovery and validation. v0.3 adds controlled Task execution, shared SQLite execution history, cancellation and report intelligence. v0.4 adds a separate SQLite WAL code index, FTS5, stat-based refresh, native filesystem notifications and AST/heuristic symbol discovery. Cross-project search is limited to registered saved indexes. See [indexing](indexing.md). Framework-specific runtime inspection must run in the selected project's environment, not Dev MCP's environment. Broader throughput measurement requires a controlled agent benchmark with and without this tool.
+v0.2 hardens discovery and validation. v0.3 adds controlled Task execution, shared SQLite execution history, cancellation and report intelligence. v0.4 introduced a separate SQLite WAL code index (unified with the registry in v1.0), FTS5, stat-based refresh, native filesystem notifications and AST/heuristic symbol discovery. Cross-project search is limited to registered saved indexes. See [indexing](indexing.md). Framework-specific runtime inspection must run in the selected project's environment, not Dev MCP's environment. Broader throughput measurement requires a controlled agent benchmark with and without this tool.
 
 Technology adapters use typed results, the bounded project source scanner and explicit project selection. Framework inspection never imports the target application. SQLite inspection is workspace-local and read-only; service probes are loopback-only and opt-in.
 
@@ -21,3 +21,7 @@ Package discovery uses typed responses from bounded native package-manager metad
 The agent is the intended user of both the CLI and MCP. The CLI is the complete machine-readable interface; MCP is an optional convenience adapter at runtime. Core services and client administration do not import FastMCP or the MCP SDK. The existing distribution retains FastMCP as a dependency for backward-compatible stdio installs, but CLI/core operations do not require loading it. Client configuration is CLI-only; see [MCP audit](mcp-audit.md).
 
 The approved MCP interface exposes exactly 28 tools; see the authoritative inventory in mcp-audit.md. All existing CLI operations remain available.
+
+## v1.0 background architecture
+
+See [continuous service](background-service.md). The Go catalog performs file inventory and FTS, independent language workers handle AST and graph analysis, and all persisted data shares one SQLite WAL database. Query interfaces read maintained snapshots when the service is active; offline legacy indexing remains a compatibility path.

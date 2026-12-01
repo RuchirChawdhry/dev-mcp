@@ -881,5 +881,22 @@ def service_knip(project: str, *, json: bool = False):
 
 
 # Expose the command-line entry point.
+# Inspect saved AST results without parsing the source again.
+@service_app.command(name="analysis")
+def service_analysis(project: str, *, path: str | None = None, limit: int = 100, json: bool = False):
+    from .analysis_catalog import report
+
+    invoke(report, json, project, path, limit)
+
+
+# Retry failed analyzers after installing or repairing their dependencies.
+@service_app.command(name="retry")
+def service_retry(project: str, *, json: bool = False):
+    from .analysis_catalog import retry
+
+    invoke(retry, json, project)
+
+
+# Expose the shared command-line application.
 def main():
     app()
