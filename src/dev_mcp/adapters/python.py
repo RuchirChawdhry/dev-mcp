@@ -3,7 +3,13 @@
 import ast
 from pathlib import PurePosixPath
 
-from ..adapter_models import AdapterCapability, ImportInventory, ImportReference, PythonInventory, PythonModule
+from ..adapter_models import (
+    AdapterCapability,
+    ImportInventory,
+    ImportReference,
+    PythonInventory,
+    PythonModule,
+)
 from ..models import Project
 from .common import MAX_ITEMS, python_trees
 
@@ -22,8 +28,11 @@ class PythonAdapter:
     def capability(self, project: Project) -> AdapterCapability | None:
         if "python" not in project.stacks and not (project.root / "app").is_dir():
             return None
-        return AdapterCapability(name="python", operations=["list_modules", "list_imports"],
-                                 evidence=["Python project manifests or app directory"])
+        return AdapterCapability(
+            name="python",
+            operations=["list_modules", "list_imports"],
+            evidence=["Python project manifests or app directory"],
+        )
 
 
 def list_modules(project: Project, query: str = "", limit: int = 100) -> PythonInventory:
@@ -35,8 +44,12 @@ def list_modules(project: Project, query: str = "", limit: int = 100) -> PythonI
         name, package = module_name(path)
         if query.casefold() in name.casefold():
             modules.append(PythonModule(name=name, path=path, package=package))
-    return PythonInventory(project_id=project.id, modules=modules[:limit], warnings=warnings,
-                           truncated=truncated or len(modules) > limit)
+    return PythonInventory(
+        project_id=project.id,
+        modules=modules[:limit],
+        warnings=warnings,
+        truncated=truncated or len(modules) > limit,
+    )
 
 
 def list_imports(project: Project, module: str = "", limit: int = 100) -> ImportInventory:
@@ -58,6 +71,14 @@ def list_imports(project: Project, module: str = "", limit: int = 100) -> Import
                 if len(result.imports) >= limit:
                     result.truncated = True
                     return result
-                result.imports.append(ImportReference(path=path, line=node.lineno, module=name,
-                    names=names, level=level, local=bool(level or name.split(".")[0] in roots)))
+                result.imports.append(
+                    ImportReference(
+                        path=path,
+                        line=node.lineno,
+                        module=name,
+                        names=names,
+                        level=level,
+                        local=bool(level or name.split(".")[0] in roots),
+                    )
+                )
     return result

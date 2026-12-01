@@ -4,16 +4,22 @@ import importlib.metadata
 import re
 import socket
 import time
+import tomllib
 from pathlib import Path
 
 import psutil
-import tomllib
-
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion
 
-from ..adapter_models import AdapterCapability, Dependency, DependencyInventory, ServiceHealth, ServiceInventory, ServiceListener
+from ..adapter_models import (
+    AdapterCapability,
+    Dependency,
+    DependencyInventory,
+    ServiceHealth,
+    ServiceInventory,
+    ServiceListener,
+)
 from ..config import load_project, read_yaml
 from ..models import Project
 from .common import MAX_ITEMS, json_document, local_path, read_document
@@ -21,8 +27,11 @@ from .common import MAX_ITEMS, json_document, local_path, read_document
 
 class EnvironmentAdapter:
     def capability(self, project: Project) -> AdapterCapability:
-        return AdapterCapability(name="environment", operations=["dependency_status", "service_status"],
-                                 evidence=["local project metadata"])
+        return AdapterCapability(
+            name="environment",
+            operations=["dependency_status", "service_status"],
+            evidence=["local project metadata"],
+        )
 
 
 def toml_document(project: Project, path: str):
@@ -31,8 +40,15 @@ def toml_document(project: Project, path: str):
 
 def installed_python(project: Project):
     environment = project.root / ".venv"
-    locations = [environment / "Lib/site-packages", *sorted((environment / "lib").glob("python*/site-packages"))]
-    paths = [str(path) for path in locations if path.is_dir() and path.resolve().is_relative_to(project.root)]
+    locations = [
+        environment / "Lib/site-packages",
+        *sorted((environment / "lib").glob("python*/site-packages")),
+    ]
+    paths = [
+        str(path)
+        for path in locations
+        if path.is_dir() and path.resolve().is_relative_to(project.root)
+    ]
     versions = {}
     for item in importlib.metadata.distributions(path=paths):
         name = item.metadata.get("Name")
@@ -53,10 +69,17 @@ def dependency_status(project: Project, limit: int = 150) -> DependencyInventory
         if (project.root / "uv.lock").is_file():
             for package in toml_document(project, "uv.lock").get("package", []):
                 if isinstance(package.get("name"), str) and isinstance(package.get("version"), str):
-                    locked.setdefault(canonicalize_name(package["name"]), set()).add(package["version"])
+                    locked.setdefault(canonicalize_name(package["name"]), set()).add(
+                        package["version"]
+                    )
         groups = {"runtime": data.get("project", {}).get("dependencies", [])}
         groups.update({f"dev:{k}": v for k, v in data.get("dependency-groups", {}).items()})
-        groups.update({f"optional:{k}": v for k, v in data.get("project", {}).get("optional-dependencies", {}).items()})
+        groups.update(
+            {
+                f"optional:{k}": v
+                for k, v in data.get("project", {}).get("optional-dependencies", {}).items()
+            }
+        )
         for group, values in groups.items():
             if not isinstance(values, list):
                 continue
@@ -74,7 +97,12 @@ def dependency_status(project: Project, limit: int = 150) -> DependencyInventory
                 issues = []
                 if not versions and (project.root / "uv.lock").is_file():
                     issues.append("missing_lock_candidate")
-                if result.python_environment and version is None and group == "runtime" and req.marker is None:
+                if (
+                    result.python_environment
+                    and version is None
+                    and group == "runtime"
+                    and req.marker is None
+                ):
                     issues.append("missing_install")
                 if version and req.specifier and req.marker is None:
                     try:
@@ -87,8 +115,18 @@ def dependency_status(project: Project, limit: int = 150) -> DependencyInventory
                 declared = str(req.specifier) + (f"; {req.marker}" if req.marker else "")
                 if req.url:
                     declared = "[direct URL omitted]"
-                rows.append(Dependency(ecosystem="python", group=group, name=req.name, declared=declared,
-                    installed=version, locked=versions, issues=issues, manifest="pyproject.toml"))
+                rows.append(
+                    Dependency(
+                        ecosystem="python",
+                        group=group,
+                        name=req.name,
+                        declared=declared,
+                        installed=version,
+                        locked=versions,
+                        issues=issues,
+                        manifest="pyproject.toml",
+                    )
+                )
     for directory in ("", "frontend/"):
         manifest = directory + "package.json"
         if not (project.root / manifest).is_file():
@@ -124,36 +162,66 @@ def dependency_status(project: Project, limit: int = 150) -> DependencyInventory
                     except (ValueError, OSError):
                         pass
                 issues = []
-                if version and locked_version and version != locked_version and not locked_version.startswith(("link:", "file:")):
+                if (
+                    version
+                    and locked_version
+                    and version != locked_version
+                    and not locked_version.startswith(("link:", "file:"))
+                ):
                     issues.append("installed_not_in_lock")
                 if entry and entry.get("specifier") != declared:
                     issues.append("lock_specifier_mismatch")
                 if version is None and group != "optionalDependencies":
                     issues.append("missing_install_or_external_link")
                 safe = str(declared)
-                if "://" in safe or "git+" in safe or "@" in safe and not safe.startswith(("npm:", "workspace:")):
+                if (
+                    "://" in safe
+                    or "git+" in safe
+                    or "@" in safe
+                    and not safe.startswith(("npm:", "workspace:"))
+                ):
                     safe = "[non-version specifier omitted]"
                 if "://" in locked_version or "git+" in locked_version:
                     locked_version = ""
-                rows.append(Dependency(ecosystem="node", group=group, name=name, declared=safe,
-                    installed=version, locked=[locked_version] if locked_version else [], issues=issues,
-                    manifest=manifest))
+                rows.append(
+                    Dependency(
+                        ecosystem="node",
+                        group=group,
+                        name=name,
+                        declared=safe,
+                        installed=version,
+                        locked=[locked_version] if locked_version else [],
+                        issues=issues,
+                        manifest=manifest,
+                    )
+                )
     result.dependencies = rows[:limit]
     result.truncated = len(rows) > limit
-    result.warnings.append("Metadata only; no package execution, environment marker evaluation, lock resolution or remote registry checks.")
+    result.warnings.append(
+        "Metadata only; no package execution, environment marker evaluation, lock resolution or remote registry checks."
+    )
     return result
 
 
 def service_status(project: Project, probe: bool = False) -> ServiceInventory:
     result = ServiceInventory(project_id=project.id)
     config = load_project(project.root)
-    services = {name: (item.host, item.port, ".dev-mcp.yml") for name, item in config.services.items()}
+    services = {
+        name: (item.host, item.port, ".dev-mcp.yml") for name, item in config.services.items()
+    }
     if not services:
-        for path in ("frontend/vite.config.ts", "frontend/vite.config.js", "vite.config.ts", "vite.config.js"):
+        for path in (
+            "frontend/vite.config.ts",
+            "frontend/vite.config.js",
+            "vite.config.ts",
+            "vite.config.js",
+        ):
             if not (project.root / path).is_file():
                 continue
             content = read_document(project, path)
-            api = re.search(r"['\x22]/api['\x22]\s*:\s*['\x22]http://127\.0\.0\.1:(\d{1,5})['\x22]", content)
+            api = re.search(
+                r"['\x22]/api['\x22]\s*:\s*['\x22]http://127\.0\.0\.1:(\d{1,5})['\x22]", content
+            )
             frontend = re.search(r"\bport\s*:\s*(\d{1,5})\b", content)
             if api:
                 services.setdefault("api", ("127.0.0.1", int(api[1]), path))
@@ -165,7 +233,11 @@ def service_status(project: Project, probe: bool = False) -> ServiceInventory:
             if match:
                 services.setdefault("proxy", ("127.0.0.1", int(match[1]), "Caddyfile"))
     try:
-        listeners = [item for item in psutil.net_connections(kind="inet") if item.status == psutil.CONN_LISTEN]
+        listeners = [
+            item
+            for item in psutil.net_connections(kind="inet")
+            if item.status == psutil.CONN_LISTEN
+        ]
         result.ownership_available = True
     except (psutil.Error, OSError):
         listeners = []
@@ -175,8 +247,11 @@ def service_status(project: Project, probe: bool = False) -> ServiceInventory:
             result.warnings.append(f"Skipped non-loopback or invalid service: {name}")
             continue
         item = ServiceHealth(name=name, host=host, port=port, source=source)
-        addresses = {"127.0.0.1", "::1", "0.0.0.0", "::"} if host == "localhost" else (
-            {"127.0.0.1", "0.0.0.0"} if host == "127.0.0.1" else {"::1", "::"})
+        addresses = (
+            {"127.0.0.1", "::1", "0.0.0.0", "::"}
+            if host == "localhost"
+            else ({"127.0.0.1", "0.0.0.0"} if host == "127.0.0.1" else {"::1", "::"})
+        )
         for listener in listeners:
             if listener.laddr.port != port or listener.laddr.ip not in addresses:
                 continue
@@ -196,11 +271,15 @@ def service_status(project: Project, probe: bool = False) -> ServiceInventory:
         if probe:
             try:
                 # Fixed numeric loopback addresses avoid DNS, redirects and remote requests.
-                with socket.create_connection(("127.0.0.1" if host == "localhost" else host, port), timeout=0.4):
+                with socket.create_connection(
+                    ("127.0.0.1" if host == "localhost" else host, port), timeout=0.4
+                ):
                     item.reachable = True
             except OSError:
                 item.reachable = False
         result.services.append(item)
     result.truncated = len(services) > 20
-    result.warnings.append("Port/listener status is not application readiness; TCP probes are opt-in.")
+    result.warnings.append(
+        "Port/listener status is not application readiness; TCP probes are opt-in."
+    )
     return result

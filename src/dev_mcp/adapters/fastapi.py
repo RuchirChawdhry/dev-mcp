@@ -3,11 +3,31 @@
 import ast
 import json
 
-from ..adapter_models import AdapterCapability, ContractOperation, Endpoint, EndpointDetail, EndpointInventory, Entrypoint, EntrypointInventory, OpenAPIResult, Usage, UsageInventory
+from ..adapter_models import (
+    AdapterCapability,
+    ContractOperation,
+    Endpoint,
+    EndpointDetail,
+    EndpointInventory,
+    Entrypoint,
+    EntrypointInventory,
+    OpenAPIResult,
+    Usage,
+    UsageInventory,
+)
 from ..config import load_project
 from ..models import Project
 from ..symbols import is_test_path
-from .common import MAX_ITEMS, call_name, json_document, literal, local_path, python_trees, read_document, sources
+from .common import (
+    MAX_ITEMS,
+    call_name,
+    json_document,
+    literal,
+    local_path,
+    python_trees,
+    read_document,
+    sources,
+)
 from .python import module_name
 
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace", "websocket"}
@@ -17,8 +37,17 @@ class FastAPIAdapter:
     def capability(self, project: Project) -> AdapterCapability | None:
         if "fastapi" not in project.stacks:
             return None
-        return AdapterCapability(name="fastapi", operations=["discover_entrypoints", "list_endpoints",
-            "inspect_endpoint", "inspect_openapi", "find_endpoint_consumers"], evidence=["FastAPI dependency"])
+        return AdapterCapability(
+            name="fastapi",
+            operations=[
+                "discover_entrypoints",
+                "list_endpoints",
+                "inspect_endpoint",
+                "inspect_openapi",
+                "find_endpoint_consumers",
+            ],
+            evidence=["FastAPI dependency"],
+        )
 
 
 def keyword(call, name, default=None):
@@ -51,7 +80,10 @@ def declarations(trees):
                 if isinstance(target, ast.Name):
                     prefix = keyword(value, "prefix", "")
                     rows[(module, target.id)] = Entrypoint(
-                        path=path, line=node.lineno, module=module, name=target.id,
+                        path=path,
+                        line=node.lineno,
+                        module=module,
+                        name=target.id,
                         kind="application" if name == "FastAPI" else "router",
                         prefix=prefix if isinstance(prefix, str) else "",
                     )
@@ -61,8 +93,12 @@ def declarations(trees):
 def discover_entrypoints(project: Project) -> EntrypointInventory:
     trees, warnings, truncated = python_trees(project)
     rows = list(declarations(trees).values())
-    return EntrypointInventory(project_id=project.id, entrypoints=rows[:MAX_ITEMS],
-        warnings=warnings, truncated=truncated or len(rows) > MAX_ITEMS)
+    return EntrypointInventory(
+        project_id=project.id,
+        entrypoints=rows[:MAX_ITEMS],
+        warnings=warnings,
+        truncated=truncated or len(rows) > MAX_ITEMS,
+    )
 
 
 def imported_names(tree, module, is_package):
@@ -74,7 +110,7 @@ def imported_names(tree, module, is_package):
                 parts = module.split(".") if is_package else module.split(".")[:-1]
                 if node.level > len(parts) + 1:
                     continue
-                base = ".".join([*parts[:len(parts)-node.level+1], *([base] if base else [])])
+                base = ".".join([*parts[: len(parts) - node.level + 1], *([base] if base else [])])
             for item in node.names:
                 mapping[item.asname or item.name] = (base, item.name)
         elif isinstance(node, ast.Import):
@@ -103,7 +139,12 @@ def endpoint_inventory(project: Project) -> EndpointInventory:
         module, package = module_name(path)
         aliases = imported_names(tree, module, package)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "include_router" and node.args:
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "include_router"
+                and node.args
+            ):
                 parent = resolve_name(node.func.value, module, aliases, declared)
                 child = resolve_name(node.args[0], module, aliases, declared)
                 prefix = keyword(node, "prefix", "")
@@ -152,20 +193,41 @@ def endpoint_inventory(project: Project) -> EndpointInventory:
             if len(result.endpoints) >= MAX_ITEMS:
                 result.truncated = True
                 return result
-            result.endpoints.append(Endpoint(method=verb, path_template=prefix + route,
-                handler=node.name, module=module, path=path, line=node.lineno,
-                mounted=bool(mounted), router=router[1],
-                parameters=[arg.arg for arg in node.args.posonlyargs + node.args.args + node.args.kwonlyargs]))
+            result.endpoints.append(
+                Endpoint(
+                    method=verb,
+                    path_template=prefix + route,
+                    handler=node.name,
+                    module=module,
+                    path=path,
+                    line=node.lineno,
+                    mounted=bool(mounted),
+                    router=router[1],
+                    parameters=[
+                        arg.arg
+                        for arg in node.args.posonlyargs + node.args.args + node.args.kwonlyargs
+                    ],
+                )
+            )
     result.endpoints.sort(key=lambda item: (item.path_template, item.method, item.path, item.line))
-    result.warnings.append("Static literal routes only; dynamic registration and factory-local apps may be omitted.")
+    result.warnings.append(
+        "Static literal routes only; dynamic registration and factory-local apps may be omitted."
+    )
     return result
 
 
 def load_contract(project: Project):
     config = load_project(project.root)
-    choices = [config.openapi_path] if config.openapi_path else [
-        "openapi.json", "frontend/openapi.json", "docs/openapi.json", "frontend/src/lib/generated/openapi.json",
-    ]
+    choices = (
+        [config.openapi_path]
+        if config.openapi_path
+        else [
+            "openapi.json",
+            "frontend/openapi.json",
+            "docs/openapi.json",
+            "frontend/src/lib/generated/openapi.json",
+        ]
+    )
     for value in choices:
         path = local_path(project, value)
         if path.is_file():
@@ -180,7 +242,9 @@ def inspect_openapi(project: Project) -> OpenAPIResult:
     source, contract = load_contract(project)
     result = OpenAPIResult(project_id=project.id, source=source)
     if source is None:
-        result.warnings.append("No saved OpenAPI JSON; export in the project environment or configure openapi_path.")
+        result.warnings.append(
+            "No saved OpenAPI JSON; export in the project environment or configure openapi_path."
+        )
         return result
     result.comparison = "saved-artifact"
     result.version = str(contract.get("openapi", "unknown"))
@@ -189,30 +253,52 @@ def inspect_openapi(project: Project) -> OpenAPIResult:
             continue
         for method, operation in item.items():
             if method in METHODS - {"websocket"} and isinstance(operation, dict):
-                result.operations.append(ContractOperation(method=method.upper(), path=path,
-                    operation_id=operation.get("operationId")))
+                result.operations.append(
+                    ContractOperation(
+                        method=method.upper(), path=path, operation_id=operation.get("operationId")
+                    )
+                )
     static = endpoint_inventory(project)
-    declared = {f"{row.method} {row.path_template}" for row in static.endpoints if row.mounted and row.method != "WEBSOCKET"}
+    declared = {
+        f"{row.method} {row.path_template}"
+        for row in static.endpoints
+        if row.mounted and row.method != "WEBSOCKET"
+    }
     actual = {f"{row.method} {row.path}" for row in result.operations}
     result.missing_from_contract = sorted(declared - actual)[:MAX_ITEMS]
     result.missing_from_static = sorted(actual - declared)[:MAX_ITEMS]
     result.truncated = static.truncated or len(result.operations) > MAX_ITEMS
-    generated = load_project(project.root).generated_types_path or "frontend/src/lib/generated/api.d.ts"
+    generated = (
+        load_project(project.root).generated_types_path or "frontend/src/lib/generated/api.d.ts"
+    )
     if local_path(project, generated).is_file():
         content = read_document(project, generated)
         result.generated_types = generated
-        result.missing_generated_paths = sorted({row.path for row in result.operations
-            if f'"{row.path}"' not in content and f"'{row.path}'" not in content})[:MAX_ITEMS]
+        result.missing_generated_paths = sorted(
+            {
+                row.path
+                for row in result.operations
+                if f'"{row.path}"' not in content and f"'{row.path}'" not in content
+            }
+        )[:MAX_ITEMS]
     result.operations = result.operations[:MAX_ITEMS]
-    result.warnings.append("Saved artifact may be stale; static comparison and generated path presence are not schema equivalence.")
+    result.warnings.append(
+        "Saved artifact may be stale; static comparison and generated path presence are not schema equivalence."
+    )
     return result
 
 
 def inspect_endpoint(project: Project, method: str, path: str) -> EndpointDetail:
     inventory = endpoint_inventory(project)
-    matches = [row for row in inventory.endpoints if row.method == method.upper() and row.path_template == path]
+    matches = [
+        row
+        for row in inventory.endpoints
+        if row.method == method.upper() and row.path_template == path
+    ]
     if len(matches) != 1:
-        raise ValueError("Endpoint missing or ambiguous in static discovery; inspect OpenAPI separately.")
+        raise ValueError(
+            "Endpoint missing or ambiguous in static discovery; inspect OpenAPI separately."
+        )
     result = EndpointDetail(project_id=project.id, endpoint=matches[0], warnings=inventory.warnings)
     _, contract = load_contract(project)
     operation = contract.get("paths", {}).get(path, {}).get(method.lower())
@@ -254,7 +340,9 @@ def endpoint_consumers(project: Project, path: str, limit: int = 50) -> UsageInv
     prefix = path.split("{", 1)[0].rstrip("/")
     if not prefix:
         raise ValueError("Endpoint has no sufficiently specific literal prefix")
-    texts, warnings, truncated = sources(project, {"javascript", "typescript", "svelte", "vue", "python"})
+    texts, warnings, truncated = sources(
+        project, {"javascript", "typescript", "svelte", "vue", "python"}
+    )
     result = UsageInventory(project_id=project.id, warnings=warnings, truncated=truncated)
     for file, content in sorted(texts.items()):
         if "/generated/" in file or file.startswith("app/"):
@@ -264,7 +352,13 @@ def endpoint_consumers(project: Project, path: str, limit: int = 50) -> UsageInv
                 if len(result.usages) >= limit:
                     result.truncated = True
                     return result
-                result.usages.append(Usage(path=file, line=line, kind="test" if is_test_path(file) else "consumer",
-                    detail="Literal endpoint path/prefix occurrence"))
+                result.usages.append(
+                    Usage(
+                        path=file,
+                        line=line,
+                        kind="test" if is_test_path(file) else "consumer",
+                        detail="Literal endpoint path/prefix occurrence",
+                    )
+                )
     result.warnings.append("Candidate consumers only; not resolved network calls.")
     return result

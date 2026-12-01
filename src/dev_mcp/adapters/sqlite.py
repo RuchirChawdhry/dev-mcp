@@ -7,10 +7,18 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 
-from ..adapter_models import AdapterCapability, DatabaseInventory, DatabaseLocation, DatabaseObject, DatabaseSchema, DatabaseStatus, DatabaseTable
+from ..adapter_models import (
+    AdapterCapability,
+    DatabaseInventory,
+    DatabaseLocation,
+    DatabaseObject,
+    DatabaseSchema,
+    DatabaseStatus,
+    DatabaseTable,
+)
 from ..config import load_project
 from ..models import Project
-from .common import local_path, python_trees, call_name, literal
+from .common import call_name, literal, local_path, python_trees
 
 SUFFIXES = {".db", ".sqlite", ".sqlite3"}
 
@@ -20,8 +28,11 @@ class SQLiteAdapter:
         locations = discover_databases(project).databases
         if not locations:
             return None
-        return AdapterCapability(name="sqlite", operations=["discover_databases", "database_schema", "database_status"],
-                                 evidence=[row.path for row in locations[:10]])
+        return AdapterCapability(
+            name="sqlite",
+            operations=["discover_databases", "database_schema", "database_status"],
+            evidence=[row.path for row in locations[:10]],
+        )
 
 
 def discover_databases(project: Project) -> DatabaseInventory:
@@ -41,7 +52,11 @@ def discover_databases(project: Project) -> DatabaseInventory:
             for node in ast.walk(tree):
                 if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
                     name, value = node.target.id, node.value
-                elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                elif (
+                    isinstance(node, ast.Assign)
+                    and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name)
+                ):
                     name, value = node.targets[0].id, node.value
                 else:
                     continue
@@ -56,7 +71,9 @@ def discover_databases(project: Project) -> DatabaseInventory:
             if folder.is_dir() and folder.resolve().is_relative_to(project.root):
                 for path in sorted(folder.iterdir())[:2000]:
                     if path.suffix.lower() in SUFFIXES and path.is_file():
-                        choices.setdefault(path.relative_to(project.root).as_posix(), "conventional path")
+                        choices.setdefault(
+                            path.relative_to(project.root).as_posix(), "conventional path"
+                        )
     seen = set()
     for value, source in list(choices.items())[:30]:
         try:
@@ -68,10 +85,14 @@ def discover_databases(project: Project) -> DatabaseInventory:
             result.warnings.append("Ignored database path outside workspace or unsupported suffix")
             continue
         if relative not in seen:
-            result.databases.append(DatabaseLocation(path=relative, source=source, exists=path.is_file()))
+            result.databases.append(
+                DatabaseLocation(path=relative, source=source, exists=path.is_file())
+            )
             seen.add(relative)
     result.truncated |= len(choices) > 30
-    result.warnings.append("Static defaults and configured paths only; environment overrides are not loaded.")
+    result.warnings.append(
+        "Static defaults and configured paths only; environment overrides are not loaded."
+    )
     return result
 
 
@@ -101,30 +122,54 @@ def open_database(path: Path):
         connection.close()
 
 
-def database_schema(project: Project, database: str | None = None, table: str | None = None) -> DatabaseSchema:
+def database_schema(
+    project: Project, database: str | None = None, table: str | None = None
+) -> DatabaseSchema:
     path = database_path(project, database)
     result = DatabaseSchema(project_id=project.id, path=path.relative_to(project.root).as_posix())
     with open_database(path) as connection:
         rows = connection.execute(
             "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' "
-            "AND (? IS NULL OR tbl_name=?) ORDER BY type,name LIMIT 201", (table, table)).fetchall()
+            "AND (? IS NULL OR tbl_name=?) ORDER BY type,name LIMIT 201",
+            (table, table),
+        ).fetchall()
         result.truncated = len(rows) > 200
         for row in rows[:200]:
-            result.objects.append(DatabaseObject(name=row["name"], kind=row["type"],
-                table=row["tbl_name"], ddl=row["sql"][:4000] if row["sql"] else None))
+            result.objects.append(
+                DatabaseObject(
+                    name=row["name"],
+                    kind=row["type"],
+                    table=row["tbl_name"],
+                    ddl=row["sql"][:4000] if row["sql"] else None,
+                )
+            )
             if row["type"] != "table":
                 continue
             name = row["name"]
             item = DatabaseTable(name=name)
-            item.columns = [dict(r) for r in connection.execute("SELECT * FROM pragma_table_xinfo(?) LIMIT 201", (name,))]
-            item.foreign_keys = [dict(r) for r in connection.execute("SELECT * FROM pragma_foreign_key_list(?) LIMIT 201", (name,))]
+            item.columns = [
+                dict(r)
+                for r in connection.execute(
+                    "SELECT * FROM pragma_table_xinfo(?) LIMIT 201", (name,)
+                )
+            ]
+            item.foreign_keys = [
+                dict(r)
+                for r in connection.execute(
+                    "SELECT * FROM pragma_foreign_key_list(?) LIMIT 201", (name,)
+                )
+            ]
             for index in connection.execute("SELECT * FROM pragma_index_list(?) LIMIT 51", (name,)):
                 if len(item.indexes) >= 50:
                     result.truncated = True
                     break
                 entry = dict(index)
-                entry["columns"] = [dict(r) for r in connection.execute(
-                    "SELECT * FROM pragma_index_xinfo(?) LIMIT 201", (entry["name"],))]
+                entry["columns"] = [
+                    dict(r)
+                    for r in connection.execute(
+                        "SELECT * FROM pragma_index_xinfo(?) LIMIT 201", (entry["name"],)
+                    )
+                ]
                 result.truncated |= len(entry["columns"]) > 200
                 entry["columns"] = entry["columns"][:200]
                 item.indexes.append(entry)
@@ -135,23 +180,38 @@ def database_schema(project: Project, database: str | None = None, table: str | 
     return result
 
 
-def database_status(project: Project, database: str | None = None,
-                    integrity: Literal["none", "quick", "full"] = "none") -> DatabaseStatus:
+def database_status(
+    project: Project,
+    database: str | None = None,
+    integrity: Literal["none", "quick", "full"] = "none",
+) -> DatabaseStatus:
     if integrity not in {"none", "quick", "full"}:
         raise ValueError("Invalid integrity mode")
     path = database_path(project, database)
-    result = DatabaseStatus(project_id=project.id, path=path.relative_to(project.root).as_posix(),
-        size_bytes=path.stat().st_size, integrity_mode=integrity)
+    result = DatabaseStatus(
+        project_id=project.id,
+        path=path.relative_to(project.root).as_posix(),
+        size_bytes=path.stat().st_size,
+        integrity_mode=integrity,
+    )
     wal = Path(str(path) + "-wal")
     if wal.is_file() and wal.resolve().is_relative_to(project.root):
         result.wal_bytes = wal.stat().st_size
     try:
         with open_database(path) as connection:
-            for name in ("journal_mode", "user_version", "page_size", "page_count", "freelist_count"):
+            for name in (
+                "journal_mode",
+                "user_version",
+                "page_size",
+                "page_count",
+                "freelist_count",
+            ):
                 result.statistics[name] = connection.execute("PRAGMA " + name).fetchone()[0]
             if integrity != "none":
                 pragma = "quick_check" if integrity == "quick" else "integrity_check"
-                result.integrity = [str(row[0])[:300] for row in connection.execute("PRAGMA " + pragma + "(20)")]
+                result.integrity = [
+                    str(row[0])[:300] for row in connection.execute("PRAGMA " + pragma + "(20)")
+                ]
                 result.healthy = result.integrity == ["ok"]
     except sqlite3.DatabaseError as exc:
         result.warnings.append(f"SQLite inspection incomplete: {exc}")

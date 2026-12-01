@@ -23,39 +23,83 @@ def adapter_project(make_project):
         target.write_text(content, encoding="utf-8")
 
     write("app/__init__.py", "")
-    write("app/main.py", "from fastapi import FastAPI as Application\n"
-          "from .routes import router as api_router\n"
-          "app = Application()\napp.include_router(api_router, prefix='/api')\n"
-          "raise RuntimeError('must never import target application')\n")
-    write("app/routes.py", "from fastapi import APIRouter\n"
-          "router = APIRouter(prefix='/items')\n"
-          "@router.get('/{item_id}')\n"
-          "async def get_item(item_id: int):\n    return item_id\n")
-    write("app/config.py", "from pathlib import Path\nclass Settings:\n"
-          "    database: Path = Path('data/app.sqlite3')\n")
+    write(
+        "app/main.py",
+        "from fastapi import FastAPI as Application\n"
+        "from .routes import router as api_router\n"
+        "app = Application()\napp.include_router(api_router, prefix='/api')\n"
+        "raise RuntimeError('must never import target application')\n",
+    )
+    write(
+        "app/routes.py",
+        "from fastapi import APIRouter\n"
+        "router = APIRouter(prefix='/items')\n"
+        "@router.get('/{item_id}')\n"
+        "async def get_item(item_id: int):\n    return item_id\n",
+    )
+    write(
+        "app/config.py",
+        "from pathlib import Path\nclass Settings:\n"
+        "    database: Path = Path('data/app.sqlite3')\n",
+    )
     write("frontend/package.json", json.dumps({"dependencies": {"svelte": "^5.0.0"}}))
-    write("frontend/src/lib/components/ui/Button.svelte", "<script lang='ts'>\n"
-          "let { label }: Props = $props();\n</script>\n<button>{label}</button>")
-    write("frontend/src/pages/Items.svelte", "<script lang='ts'>\n"
-          "import Button from '$lib/components/ui/Button.svelte';\n"
-          "export let title: string;\nfetch('/api/items/1');\n</script>\n<Button label={title}/>")
-    write("frontend/src/lib/shell/navigation.ts",
-          "export const pages = [{ id: 'items', label: 'Items', route: '/items', "
-          "component: 'pages/Items.svelte' }];")
+    write(
+        "frontend/src/lib/components/ui/Button.svelte",
+        "<script lang='ts'>\nlet { label }: Props = $props();\n</script>\n<button>{label}</button>",
+    )
+    write(
+        "frontend/src/pages/Items.svelte",
+        "<script lang='ts'>\n"
+        "import Button from '$lib/components/ui/Button.svelte';\n"
+        "export let title: string;\nfetch('/api/items/1');\n</script>\n<Button label={title}/>",
+    )
+    write(
+        "frontend/src/lib/shell/navigation.ts",
+        "export const pages = [{ id: 'items', label: 'Items', route: '/items', "
+        "component: 'pages/Items.svelte' }];",
+    )
     write("tests/test_routes.py", "def test_item(client):\n    client.get('/api/items/1')\n")
-    write("frontend/openapi.json", json.dumps({"openapi": "3.1.0", "paths": {
-        "/api/items/{item_id}": {"get": {"operationId": "get_item",
-            "responses": {"200": {"content": {"application/json": {
-                "schema": {"$ref": "#/components/schemas/Item"}}}}}}}},
-        "components": {"schemas": {"Item": {"type": "object", "properties": {
-            "id": {"type": "integer"}}}}}}))
-    write("frontend/src/lib/generated/api.d.ts", 'export interface paths { "/api/items/{item_id}": {}; }')
+    write(
+        "frontend/openapi.json",
+        json.dumps(
+            {
+                "openapi": "3.1.0",
+                "paths": {
+                    "/api/items/{item_id}": {
+                        "get": {
+                            "operationId": "get_item",
+                            "responses": {
+                                "200": {
+                                    "content": {
+                                        "application/json": {
+                                            "schema": {"$ref": "#/components/schemas/Item"}
+                                        }
+                                    }
+                                }
+                            },
+                        }
+                    }
+                },
+                "components": {
+                    "schemas": {
+                        "Item": {"type": "object", "properties": {"id": {"type": "integer"}}}
+                    }
+                },
+            }
+        ),
+    )
+    write(
+        "frontend/src/lib/generated/api.d.ts",
+        'export interface paths { "/api/items/{item_id}": {}; }',
+    )
     database = root / "data/app.sqlite3"
     database.parent.mkdir()
     with closing(sqlite3.connect(database)) as connection:
-        connection.executescript("CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT);"
-                                 "CREATE INDEX items_name ON items(name);"
-                                 "INSERT INTO items VALUES (1, 'private_record');")
+        connection.executescript(
+            "CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT);"
+            "CREATE INDEX items_name ON items(name);"
+            "INSERT INTO items VALUES (1, 'private_record');"
+        )
         connection.commit()
     return root
 
@@ -63,7 +107,13 @@ def adapter_project(make_project):
 def test_static_framework_inspection(service, adapter_project):
     root = str(adapter_project)
     adapters = service.list_adapters(root)
-    assert {row.name for row in adapters.adapters} == {"python", "fastapi", "svelte", "sqlite", "environment"}
+    assert {row.name for row in adapters.adapters} == {
+        "python",
+        "fastapi",
+        "svelte",
+        "sqlite",
+        "environment",
+    }
     assert any(row.name == "app" and row.package for row in service.list_modules(root).modules)
     imports = service.list_imports(root, "app.main")
     assert any(row.module == "routes" and row.local for row in imports.imports)
@@ -122,7 +172,9 @@ def test_sqlite_read_only_and_path_isolation(service, adapter_project, tmp_path)
 
 def test_dependency_metadata_and_service_status(service, adapter_project):
     root = adapter_project
-    (root / "uv.lock").write_text('[[package]]\nname = "fastapi"\nversion = "0.123.0"\n', encoding="utf-8")
+    (root / "uv.lock").write_text(
+        '[[package]]\nname = "fastapi"\nversion = "0.123.0"\n', encoding="utf-8"
+    )
     info = root / ".venv/lib/python3.12/site-packages/fastapi-0.123.0.dist-info"
     info.mkdir(parents=True)
     (info / "METADATA").write_text("Name: fastapi\nVersion: 0.123.0\n", encoding="utf-8")
@@ -131,16 +183,21 @@ def test_dependency_metadata_and_service_status(service, adapter_project):
     (package / "package.json").write_text('{"name":"svelte","version":"5.1.0"}', encoding="utf-8")
     (root / "frontend/pnpm-lock.yaml").write_text(
         "importers:\n  .:\n    dependencies:\n      svelte:\n        specifier: ^5.0.0\n        version: 5.1.0\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     deps = service.dependency_status(str(root))
     assert deps.python_environment
     assert {(row.name, row.installed, tuple(row.locked)) for row in deps.dependencies} == {
-        ("fastapi", "0.123.0", ("0.123.0",)), ("svelte", "5.1.0", ("5.1.0",))}
+        ("fastapi", "0.123.0", ("0.123.0",)),
+        ("svelte", "5.1.0", ("5.1.0",)),
+    }
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen()
         port = listener.getsockname()[1]
-        (root / ".dev-mcp.yml").write_text(f"services:\n  api:\n    port: {port}\n", encoding="utf-8")
+        (root / ".dev-mcp.yml").write_text(
+            f"services:\n  api:\n    port: {port}\n", encoding="utf-8"
+        )
         status = service.service_status(str(root), probe=True)
         assert status.services[0].reachable is True
         assert status.services[0].port == port
@@ -149,8 +206,10 @@ def test_dependency_metadata_and_service_status(service, adapter_project):
 
 def test_adapter_concurrent_isolation(service, adapter_project, make_project):
     other = make_project("other-adapter")
-    (other / "main.py").write_text("from fastapi import FastAPI\napp = FastAPI()\n"
-                                   "@app.get('/other')\ndef other(): pass\n", encoding="utf-8")
+    (other / "main.py").write_text(
+        "from fastapi import FastAPI\napp = FastAPI()\n@app.get('/other')\ndef other(): pass\n",
+        encoding="utf-8",
+    )
     with ThreadPoolExecutor(max_workers=2) as pool:
         a, b = pool.map(lambda path: service.list_endpoints(str(path)), [adapter_project, other])
     assert a.project_id != b.project_id
@@ -161,8 +220,13 @@ def test_adapter_concurrent_isolation(service, adapter_project, make_project):
 
 def test_adapter_cli_mcp_parity(service, adapter_project):
     root = str(adapter_project)
-    process = subprocess.run([sys.executable, "-m", "dev_mcp", "api", "endpoints", root, "--json"],
-                             capture_output=True, text=True, check=True, timeout=30)
+    process = subprocess.run(
+        [sys.executable, "-m", "dev_mcp", "api", "endpoints", root, "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
     expected = json.loads(process.stdout)
     assert expected["endpoints"][0]["handler"] == "get_item"
 
@@ -171,4 +235,5 @@ def test_adapter_cli_mcp_parity(service, adapter_project):
             result = await client.call_tool("list_endpoints", {"project": root})
             assert "get_item" in str(result)
             assert expected["project_id"] in str(result)
+
     asyncio.run(verify())

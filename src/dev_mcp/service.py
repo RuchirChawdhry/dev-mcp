@@ -2,7 +2,23 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from .adapter_models import AdapterInventory, ComponentInventory, DatabaseInventory, DatabaseSchema, DatabaseStatus, DependencyInventory, EndpointDetail, EndpointInventory, EntrypointInventory, ImportInventory, OpenAPIResult, PageInventory, PythonInventory, ServiceInventory, UsageInventory
+from .adapter_models import (
+    AdapterInventory,
+    ComponentInventory,
+    DatabaseInventory,
+    DatabaseSchema,
+    DatabaseStatus,
+    DependencyInventory,
+    EndpointDetail,
+    EndpointInventory,
+    EntrypointInventory,
+    ImportInventory,
+    OpenAPIResult,
+    PageInventory,
+    PythonInventory,
+    ServiceInventory,
+    UsageInventory,
+)
 from .adapters import environment, fastapi, python, sqlite, svelte
 from .adapters.common import inventory
 from .code_search import code_search, cross_project_search, references, related_tests, symbol_search
@@ -311,7 +327,16 @@ class DevelopmentService:
 
     def list_adapters(self, project: str) -> AdapterInventory:
         """Discover supported technology adapters and evidence."""
-        return inventory(self.resolve(project), [python.PythonAdapter(), fastapi.FastAPIAdapter(), svelte.SvelteAdapter(), sqlite.SQLiteAdapter(), environment.EnvironmentAdapter()])
+        return inventory(
+            self.resolve(project),
+            [
+                python.PythonAdapter(),
+                fastapi.FastAPIAdapter(),
+                svelte.SvelteAdapter(),
+                sqlite.SQLiteAdapter(),
+                environment.EnvironmentAdapter(),
+            ],
+        )
 
     def list_modules(self, project: str, query: str = "", limit: int = 100) -> PythonInventory:
         """Discover Python modules and packages."""
@@ -341,7 +366,9 @@ class DevelopmentService:
         """Find literal endpoint consumer and test candidates."""
         return fastapi.endpoint_consumers(self.resolve(project), path, limit)
 
-    def list_components(self, project: str, search: str = "", category: str = "all", limit: int = 100) -> ComponentInventory:
+    def list_components(
+        self, project: str, search: str = "", category: str = "all", limit: int = 100
+    ) -> ComponentInventory:
         """Discover Svelte components and heuristic prop declarations."""
         return svelte.list_components(self.resolve(project), search, category, limit)
 
@@ -357,11 +384,15 @@ class DevelopmentService:
         """Discover workspace-local SQLite database configuration."""
         return sqlite.discover_databases(self.resolve(project))
 
-    def database_schema(self, project: str, database: str | None = None, table: str | None = None) -> DatabaseSchema:
+    def database_schema(
+        self, project: str, database: str | None = None, table: str | None = None
+    ) -> DatabaseSchema:
         """Inspect SQLite schema, indexes and constraints without reading records."""
         return sqlite.database_schema(self.resolve(project), database, table)
 
-    def database_status(self, project: str, database: str | None = None, integrity: str = "none") -> DatabaseStatus:
+    def database_status(
+        self, project: str, database: str | None = None, integrity: str = "none"
+    ) -> DatabaseStatus:
         """Inspect SQLite metadata and optional integrity checks read-only."""
         return sqlite.database_status(self.resolve(project), database, integrity)
 

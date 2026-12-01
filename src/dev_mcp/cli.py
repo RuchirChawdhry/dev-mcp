@@ -25,7 +25,22 @@ api = App(name="api")
 ui = App(name="ui")
 database_app = App(name="database")
 environment_app = App(name="environment")
-for group in (projects, project_app, tasks, git, context, config, verification, index, search, python_app, api, ui, database_app, environment_app):
+for group in (
+    projects,
+    project_app,
+    tasks,
+    git,
+    context,
+    config,
+    verification,
+    index,
+    search,
+    python_app,
+    api,
+    ui,
+    database_app,
+    environment_app,
+):
     app.command(group)
 
 
@@ -330,7 +345,9 @@ def find_endpoint_consumers(project: str, path: str, *, limit: int = 50, json: b
 
 
 @ui.command(name="components")
-def list_components(project: str, *, search: str = "", category: str = "all", limit: int = 100, json: bool = False):
+def list_components(
+    project: str, *, search: str = "", category: str = "all", limit: int = 100, json: bool = False
+):
     """Discover Svelte components and heuristic prop declarations."""
     invoke(DevelopmentService.list_components, json, project, search, category, limit)
 
@@ -354,13 +371,17 @@ def discover_databases(project: str, *, json: bool = False):
 
 
 @database_app.command(name="schema")
-def database_schema(project: str, *, database: str | None = None, table: str | None = None, json: bool = False):
+def database_schema(
+    project: str, *, database: str | None = None, table: str | None = None, json: bool = False
+):
     """Inspect SQLite schema, indexes and constraints without reading records."""
     invoke(DevelopmentService.database_schema, json, project, database, table)
 
 
 @database_app.command(name="status")
-def database_status(project: str, *, database: str | None = None, integrity: str = "none", json: bool = False):
+def database_status(
+    project: str, *, database: str | None = None, integrity: str = "none", json: bool = False
+):
     """Inspect SQLite metadata and optional integrity checks read-only."""
     invoke(DevelopmentService.database_status, json, project, database, integrity)
 

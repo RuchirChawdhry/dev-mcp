@@ -2,7 +2,23 @@ import asyncio
 
 from fastmcp import FastMCP
 
-from .adapter_models import AdapterInventory, ComponentInventory, DatabaseInventory, DatabaseSchema, DatabaseStatus, DependencyInventory, EndpointDetail, EndpointInventory, EntrypointInventory, ImportInventory, OpenAPIResult, PageInventory, PythonInventory, ServiceInventory, UsageInventory
+from .adapter_models import (
+    AdapterInventory,
+    ComponentInventory,
+    DatabaseInventory,
+    DatabaseSchema,
+    DatabaseStatus,
+    DependencyInventory,
+    EndpointDetail,
+    EndpointInventory,
+    EntrypointInventory,
+    ImportInventory,
+    OpenAPIResult,
+    PageInventory,
+    PythonInventory,
+    ServiceInventory,
+    UsageInventory,
+)
 from .index_models import (
     CodeSearch,
     IndexRefresh,
@@ -168,7 +184,9 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.find_endpoint_consumers, project, path, limit)
 
     @server.tool
-    async def list_components(project: str, search: str = "", category: str = "all", limit: int = 100) -> ComponentInventory:
+    async def list_components(
+        project: str, search: str = "", category: str = "all", limit: int = 100
+    ) -> ComponentInventory:
         """Discover Svelte components and heuristic prop declarations."""
         return await asyncio.to_thread(service.list_components, project, search, category, limit)
 
@@ -188,12 +206,16 @@ def create_server(service: DevelopmentService | None = None) -> FastMCP:
         return await asyncio.to_thread(service.discover_databases, project)
 
     @server.tool
-    async def database_schema(project: str, database: str | None = None, table: str | None = None) -> DatabaseSchema:
+    async def database_schema(
+        project: str, database: str | None = None, table: str | None = None
+    ) -> DatabaseSchema:
         """Inspect SQLite schema, indexes and constraints without reading records."""
         return await asyncio.to_thread(service.database_schema, project, database, table)
 
     @server.tool
-    async def database_status(project: str, database: str | None = None, integrity: str = "none") -> DatabaseStatus:
+    async def database_status(
+        project: str, database: str | None = None, integrity: str = "none"
+    ) -> DatabaseStatus:
         """Inspect SQLite metadata and optional integrity checks read-only."""
         return await asyncio.to_thread(service.database_status, project, database, integrity)
 

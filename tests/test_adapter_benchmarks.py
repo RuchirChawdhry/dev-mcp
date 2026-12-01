@@ -1,8 +1,8 @@
 def test_fastapi_inspection_baseline(benchmark, service, make_project):
     root = make_project("fastapi-bench")
     (root / "api.py").write_text(
-        "from fastapi import FastAPI\napp = FastAPI()\n" +
-        "\n".join(f"@app.get('/route{i}')\ndef route{i}(): pass" for i in range(100)),
+        "from fastapi import FastAPI\napp = FastAPI()\n"
+        + "\n".join(f"@app.get('/route{i}')\ndef route{i}(): pass" for i in range(100)),
         encoding="utf-8",
     )
     result = benchmark.pedantic(service.list_endpoints, args=(str(root),), rounds=5, iterations=1)
