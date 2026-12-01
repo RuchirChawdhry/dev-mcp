@@ -34,12 +34,12 @@ def test_index_incremental_updates_deletes_and_force(service, make_project):
     assert not service.search_symbols(str(root), "old_function").hits
     assert service.search_symbols(str(root), "new_function").hits
     before = source.stat()
-    source.write_text("def new_function():\n    return 'same_size_toke'\n", encoding="utf-8")
+    source.write_text("def new_function():\n    return 'same_size_tok'\n", encoding="utf-8")
     assert source.stat().st_size == before.st_size
     os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
     forced = service.index_refresh(str(root), force=True)
     assert forced.updated >= 1
-    assert service.search_code(str(root), "same_size_toke", refresh_index=False).hits
+    assert service.search_code(str(root), "same_size_tok", refresh_index=False).hits
     destination = root / "renamed.py"
     source.rename(destination)
     result = service.index_refresh(str(root))
@@ -47,9 +47,9 @@ def test_index_incremental_updates_deletes_and_force(service, make_project):
     assert service.search_symbols(str(root), "new_function").hits[0].path == destination.name
     destination.unlink()
     assert service.index_refresh(str(root)).deleted == 1
-    assert not service.search_code(str(root), "same_size_toke").hits
+    assert not service.search_code(str(root), "same_size_tok").hits
     assert service.index_clear(str(root)).freshness == "missing"
-    assert not service.search_code(str(root), "same_size_toke", refresh_index=False).hits
+    assert not service.search_code(str(root), "same_size_tok", refresh_index=False).hits
 
 
 def test_ranked_retrieval_and_scope(service, make_project):

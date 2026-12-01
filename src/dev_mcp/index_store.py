@@ -3,6 +3,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS indexed_projects (
@@ -47,6 +48,8 @@ END;
 class IndexStore:
     def __init__(self, registry_path: Path):
         self.path = registry_path.with_name(registry_path.name + ".code-index.sqlite3")
+        self._initialize_lock = Lock()
+        self._ready = False
 
     @contextmanager
     def connect(self, write: bool = False):
@@ -56,8 +59,11 @@ class IndexStore:
         try:
             db.execute("PRAGMA busy_timeout=30000")
             db.execute("PRAGMA foreign_keys=ON")
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(SCHEMA)
+            with self._initialize_lock:
+                if not self._ready:
+                    db.execute("PRAGMA journal_mode=WAL")
+                    db.executescript(SCHEMA)
+                    self._ready = True
             if write:
                 db.execute("BEGIN IMMEDIATE")
             with db:

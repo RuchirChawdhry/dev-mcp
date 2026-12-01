@@ -14,7 +14,7 @@ FUNCTIONS = {
                    rf"^\s*(?:export\s+)?(?:const|let|var)\s+({IDENTIFIER})\s*(?::[^=]+)?=\s*(?:async\s+)?(?:\([^)]*\)|{IDENTIFIER})\s*=>"),
     "kotlin": (rf"^\s*(?:(?:public|private|internal|suspend|override|inline|open)\s+)*fun\s+({IDENTIFIER})\s*\(",),
     "rust": (rf"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+({IDENTIFIER})\s*[<(]",),
-    "go": (rf"^\s*func\s+(?:\([^)]*\)\s*)?({IDENTIFIER})\s*[[(]",),
+    "go": (rf"^\s*func\s+(?:\([^)]*\)\s*)?({IDENTIFIER})\s*[\[(]",),
     "lua": (rf"^\s*(?:local\s+)?function\s+({IDENTIFIER})\s*\(",),
     "powershell": (rf"^\s*function\s+({IDENTIFIER}(?:-[\w]+)*)\s*[\x7b(]",),
     "c": (rf"^\s*(?:[\w:*&]+\s+)+({IDENTIFIER})\s*\([^;]*\)\s*\{{",),
