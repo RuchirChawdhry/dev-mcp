@@ -155,3 +155,22 @@ def test_unavailable_and_secret_answers(service, make_project, tmp_path):
     (project / ".dev-mcp.yml").write_text("copier_answers_file: ../outside.yml\n", encoding="utf-8")
     with pytest.raises(ValueError, match="escapes"):
         service.template_origin(str(project))
+
+
+def test_local_versions_and_unavailable_baseline(service, copier_fixture):
+    template, project = map(str, copier_fixture)
+    result = service.template_status(project, template)
+    assert result.recorded_version == "1.0.0"
+    assert result.recorded_commit
+    assert result.latest_local_stable == "v2.0.0"
+    assert result.update == "available"
+    assert result.tags[0].tag == "v3.0.0rc1" and result.tags[0].prerelease
+    assert result.checkout_commit != result.recorded_commit
+    assert not service.plan_update(project, template, "v0.0.1").ready_for_review
+    from pathlib import Path
+
+    answer = Path(project) / ".copier-answers.yml"
+    answer.write_text(answer.read_text(encoding="utf-8").replace("v1.0.0", "v99.0.0"), encoding="utf-8")
+    assert service.template_status(project, template).update == "unknown"
+    with pytest.raises(ValueError, match="unavailable|not available"):
+        service.template_compare(project, template)
