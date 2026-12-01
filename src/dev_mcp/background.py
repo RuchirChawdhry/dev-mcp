@@ -303,11 +303,7 @@ def changed_projects(service, roots, projects, changes):
                     reconcile.add(root)
         if ".git" in path.parts:
             root = Path(*path.parts[: path.parts.index(".git")])
-            if (
-                root not in projects
-                and (root / ".git").exists()
-                and discovery_path(root, roots)
-            ):
+            if root not in projects and (root / ".git").exists() and discovery_path(root, roots):
                 for item in catalog_projects(service, [root]):
                     discovered = Path(item["Root"])
                     if discovered not in projects:

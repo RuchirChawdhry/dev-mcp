@@ -392,9 +392,7 @@ def test_persistent_catalog_session(service, git_project, binary):
         assert dispatch_catalog(service, binary, projects, session)
         pid = session.process.pid
         (git_project / "logic.py").write_text("def persistent_delta(): pass\n", encoding="utf-8")
-        assert dispatch_catalog(
-            service, binary, [{**projects[0], "Paths": ["logic.py"]}], session
-        )
+        assert dispatch_catalog(service, binary, [{**projects[0], "Paths": ["logic.py"]}], session)
         assert session.process.pid == pid
         assert service.search_code(str(git_project), "persistent_delta", refresh_index=False).hits
     finally:
@@ -406,9 +404,7 @@ def test_new_repository_notification(service, git_project, binary, monkeypatch):
     from dev_mcp import background
 
     roots = [git_project.parent]
-    projects = {
-        Path(item["Root"]): item for item in background.catalog_projects(service, roots)
-    }
+    projects = {Path(item["Root"]): item for item in background.catalog_projects(service, roots)}
     original = background.catalog_projects
     peer = git_project.parent / "new-repo"
     peer.mkdir()
