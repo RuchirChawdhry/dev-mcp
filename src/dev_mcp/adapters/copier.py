@@ -290,6 +290,36 @@ def parsed_version(value: str | None) -> Version | None:
         return None
 
 
+
+def remote_identity(value: str) -> str | None:
+    if value.startswith("gh:"):
+        value = "https://github.com/" + value[3:]
+    if value.startswith("gl:"):
+        value = "https://gitlab.com/" + value[3:]
+    if "://" in value:
+        try:
+            parts = urlsplit(value)
+            if parts.hostname and parts.path:
+                return parts.hostname.lower() + "/" + parts.path.strip("/").removesuffix(".git")
+        except ValueError:
+            return None
+    match = re.fullmatch(r"(?:[^@\s]+@)?([A-Za-z0-9.-]+):([^\s]+)", value)
+    if match:
+        return match[1].lower() + "/" + match[2].strip("/").removesuffix(".git")
+    return None
+
+
+def source_matches(project: Project, root: Path, source: str | None) -> bool | None:
+    if not source:
+        return None
+    if Path(source).is_absolute():
+        return Path(source).resolve() == root
+    expected = remote_identity(source)
+    raw = git(root, "config", "--get", "remote.origin.url", required=False)
+    actual = remote_identity(os.fsdecode(raw).strip()) if raw else None
+    return expected == actual if expected and actual else None
+
+
 def version_metadata(project: Project, template: str | None = None) -> VersionInventory:
     origin = provenance(project, template)
     result = VersionInventory(project_id=project.id, provenance=origin)
@@ -302,6 +332,11 @@ def version_metadata(project: Project, template: str | None = None) -> VersionIn
         result.warnings.append("Template is not the root of a local Git checkout.")
         return result
     result.checkout_commit = revision(root, "HEAD")
+    result.source_matches = source_matches(project, root, origin.source)
+    if result.source_matches is False:
+        result.warnings.append("Selected local template source differs from recorded provenance.")
+    elif origin.source and result.source_matches is None:
+        result.warnings.append("Local template source identity could not be confirmed.")
     if origin.recorded_ref:
         result.recorded_commit = revision(root, origin.recorded_ref)
         if result.recorded_commit:
@@ -339,7 +374,9 @@ def template_status(project: Project, template: str | None = None) -> VersionInv
     result = version_metadata(project, template)
     recorded = parsed_version(result.recorded_version)
     latest = parsed_version(result.latest_local_stable)
-    if recorded is not None and latest is not None:
+    if result.source_matches is False:
+        result.warnings.append("Update status unknown because template source does not match.")
+    elif recorded is not None and latest is not None:
         result.update = "available" if latest > recorded else "ahead" if latest < recorded else "current"
     elif result.recorded_commit:
         latest_commit = next((row.commit for row in result.tags if row.tag == result.latest_local_stable), None)
@@ -436,7 +473,7 @@ def compare_structure(project: Project, template: str | None = None, ref: str | 
                 state = "present" if path.is_file() else "missing"
                 if templated:
                     state = "dynamic"
-                item = FileComparison(path=dest, template_path=source, status=state)
+                item = FileComparison(path=dest, template_path=source, status=state, exists=path.is_file())
             except ValueError:
                 item = FileComparison(path=dest, template_path=source, status="unknown")
         result.files.append(item)
@@ -701,6 +738,8 @@ def plan_update(project: Project, template: str | None = None, ref: str | None =
     result.warnings.extend(versions.warnings)
     if origin.kind != "generated" or not origin.source or not origin.recorded_ref:
         result.checks.append(CompatibilityCheck(name="provenance", status="error", detail="Recorded source and revision are required"))
+    if versions.source_matches is False:
+        result.checks.append(CompatibilityCheck(name="source_identity", status="error", detail="Local template does not match recorded source"))
     if not versions.recorded_commit:
         result.checks.append(CompatibilityCheck(name="baseline", status="error", detail="Recorded baseline unavailable locally"))
     if not chosen:

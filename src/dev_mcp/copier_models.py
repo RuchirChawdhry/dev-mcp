@@ -59,6 +59,7 @@ class VersionInventory(AdapterResult):
     recorded_commit: str | None = None
     recorded_version: str | None = None
     checkout_commit: str | None = None
+    source_matches: bool | None = None
     tags: list[TemplateVersion] = Field(default_factory=list)
     latest_local_stable: str | None = None
     update: Literal["available", "current", "ahead", "unknown"] = "unknown"
@@ -67,6 +68,7 @@ class VersionInventory(AdapterResult):
 class FileComparison(Model):
     path: str
     template_path: str | None = None
+    exists: bool | None = None
     status: Literal["present", "missing", "identical", "modified", "dynamic", "extra_candidate", "unknown"]
 
 

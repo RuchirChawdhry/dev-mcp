@@ -174,3 +174,13 @@ def test_local_versions_and_unavailable_baseline(service, copier_fixture):
     assert service.template_status(project, template).update == "unknown"
     with pytest.raises(ValueError, match="unavailable|not available"):
         service.template_compare(project, template)
+
+
+def test_mismatched_template_blocks_update(service, copier_fixture, tmp_path):
+    template, project = copier_fixture
+    other = tmp_path / "different-template"
+    git(template, "clone", str(template), str(other))
+    status = service.template_status(str(project), str(other))
+    assert status.source_matches is False
+    assert status.update == "unknown"
+    assert not service.plan_update(str(project), str(other), "v2.0.0").ready_for_review
