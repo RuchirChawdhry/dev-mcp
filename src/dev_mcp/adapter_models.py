@@ -174,3 +174,19 @@ class DatabaseStatus(AdapterResult):
     integrity_mode: Literal["none", "quick", "full"] = "none"
     integrity: list[str] = Field(default_factory=list)
     healthy: bool | None = None
+
+
+class Dependency(Model):
+    ecosystem: Literal["python", "node"]
+    group: str
+    name: str
+    declared: str
+    installed: str | None = None
+    locked: list[str] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
+    manifest: str
+
+
+class DependencyInventory(AdapterResult):
+    dependencies: list[Dependency] = Field(default_factory=list)
+    python_environment: bool = False
