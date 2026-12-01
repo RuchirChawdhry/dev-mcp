@@ -62,3 +62,16 @@ class VersionInventory(AdapterResult):
     tags: list[TemplateVersion] = Field(default_factory=list)
     latest_local_stable: str | None = None
     update: Literal["available", "current", "ahead", "unknown"] = "unknown"
+
+
+class FileComparison(Model):
+    path: str
+    template_path: str | None = None
+    status: Literal["present", "missing", "identical", "modified", "dynamic", "extra_candidate", "unknown"]
+
+
+class TemplateComparison(AdapterResult):
+    baseline_commit: str | None = None
+    baseline: Literal["recorded", "selected", "working-tree"]
+    files: list[FileComparison] = Field(default_factory=list)
+    counts: dict[str, int] = Field(default_factory=dict)

@@ -1,5 +1,6 @@
 """Inspect Copier metadata without executing Copier, Jinja, hooks or migrations."""
 
+import fnmatch
 import os
 import re
 import shutil
@@ -13,7 +14,7 @@ from ruamel.yaml import YAML
 
 from ..adapter_models import AdapterCapability
 from ..config import load_project
-from ..copier_models import AnswerInventory, Feature, FeatureInventory, Provenance, Question, TemplateVersion, VersionInventory
+from ..copier_models import AnswerInventory, Feature, FeatureInventory, FileComparison, Provenance, Question, TemplateComparison, TemplateVersion, VersionInventory
 from ..models import Project
 
 CONFIG_NAMES = ("copier.yml", "copier.yaml")
@@ -338,4 +339,104 @@ def template_status(project: Project, template: str | None = None) -> VersionInv
         if latest_commit == result.recorded_commit:
             result.update = "current"
     result.warnings.append("Only locally present Git tags were inspected; no fetch or remote latest-version claim.")
+    return result
+
+
+SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__", "dist", "build", "target",
+             ".pytest_cache", ".ruff_cache", ".mypy_cache", "coverage"}
+DEFAULT_EXCLUDES = {"copier.yml", "copier.yaml", ".git", ".DS_Store", "__pycache__"}
+
+
+def file_inventory(snap: Snapshot, prefix: str = ".") -> tuple[list[str], bool]:
+    prefix = relative_path(prefix)
+    prefix_path = "" if prefix == "." else prefix + "/"
+    values = []
+    scanned = 0
+    if snap.commit:
+        raw = git(snap.root, "ls-tree", "-r", "-z", snap.commit, "--", prefix)
+        for record in raw.split(b"\0"):
+            if not record:
+                continue
+            scanned += 1
+            if scanned > MAX_FILES:
+                return sorted(values), True
+            header, _, path = record.partition(b"\t")
+            if header.split(b" ")[0] not in {b"100644", b"100755"}:
+                continue
+            path = os.fsdecode(path)
+            if path.startswith(prefix_path):
+                values.append(path)
+    else:
+        root = safe_file(snap.root, prefix)
+        if not root.is_dir():
+            raise ValueError("Template subdirectory is unavailable")
+        for directory, dirs, files in os.walk(root, followlinks=False):
+            base = Path(directory)
+            dirs[:] = sorted(name for name in dirs if name not in SKIP_DIRS and
+                             not (base / name).is_symlink() and not getattr(base / name, "is_junction", lambda: False)())
+            scanned += len(dirs) + len(files)
+            if scanned > MAX_FILES:
+                return sorted(values), True
+            for name in sorted(files):
+                path = base / name
+                if path.is_file() and not path.is_symlink() and path.resolve() == path:
+                    values.append(path.relative_to(snap.root).as_posix())
+    return sorted(values), False
+
+
+def template_layout(snap: Snapshot, config: dict):
+    prefix = config.get("_subdirectory", ".") or "."
+    suffix = config.get("_templates_suffix", ".jinja")
+    if not isinstance(prefix, str) or dynamic(prefix) or not isinstance(suffix, str):
+        raise ValueError("Dynamic template layout requires actual Copier rendering")
+    prefix = relative_path(prefix)
+    excludes = config.get("_exclude", []) or []
+    if not isinstance(excludes, list) or any(not isinstance(item, str) for item in excludes):
+        raise ValueError("Invalid template exclusions")
+    paths, truncated = file_inventory(snap, prefix)
+    entries = []
+    prefix_path = "" if prefix == "." else prefix + "/"
+    for path in paths:
+        relative = path.removeprefix(prefix_path)
+        parts = PurePosixPath(relative).parts
+        if any(part in SKIP_DIRS or part in DEFAULT_EXCLUDES for part in parts):
+            continue
+        if any(fnmatch.fnmatchcase(relative, pattern) or fnmatch.fnmatchcase(PurePosixPath(relative).name, pattern) for pattern in excludes if not pattern.startswith("!") and not dynamic(pattern)):
+            continue
+        templated = not suffix or relative.endswith(suffix)
+        destination = relative.removesuffix(suffix) if suffix and templated else relative
+        entries.append((path, destination, templated or dynamic(destination)))
+    return entries, truncated
+
+
+def compare_structure(project: Project, template: str | None = None, ref: str | None = None,
+                      limit: int = 100) -> TemplateComparison:
+    if not 1 <= limit <= 200:
+        raise ValueError("limit must be 1–200")
+    snap = snapshot(project, template, ref)
+    _, config = snap.config()
+    entries, truncated = template_layout(snap, config)
+    result = TemplateComparison(project_id=project.id, baseline_commit=snap.commit,
+        baseline="selected" if ref else "recorded" if snap.commit else "working-tree", truncated=truncated)
+    mapped = set()
+    for source, dest, templated in entries:
+        if dynamic(dest):
+            item = FileComparison(path=dest, template_path=source, status="dynamic")
+        else:
+            mapped.add(dest)
+            try:
+                path = safe_file(project.root, dest)
+                state = "present" if path.is_file() else "missing"
+                if templated:
+                    state = "dynamic"
+                item = FileComparison(path=dest, template_path=source, status=state)
+            except ValueError:
+                item = FileComparison(path=dest, template_path=source, status="unknown")
+        result.files.append(item)
+    actual, incomplete = file_inventory(Snapshot(project.root))
+    result.truncated |= incomplete
+    for path in actual:
+        if path not in mapped and path not in {".copier-answers.yml", ".copier-answers.yaml", ".dev-mcp.yml"}:
+            result.files.append(FileComparison(path=path, status="extra_candidate"))
+    result.warnings.append("Static layout comparison only; rendered paths, exclusions and feature-dependent output may differ.")
     return result
