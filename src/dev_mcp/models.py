@@ -23,6 +23,8 @@ class ProjectConfig(Model):
     stacks: list[str] = Field(default_factory=list)
     tasks: dict[str, str] = Field(default_factory=dict)
     documentation: list[str] = Field(default_factory=list)
+    test_runner: Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"] | None = None
+    test_reports: list[str] = Field(default_factory=list)
 
 
 class GitIdentity(Model):
@@ -165,3 +167,16 @@ class CancellationResult(Model):
     project_id: str
     execution_id: str
     requested: bool
+
+
+class TestRunner(Model):
+    name: Literal["pytest", "playwright", "vitest", "jest", "ctest", "cargo", "gradle", "go"]
+    evidence: str
+    selected: bool = False
+
+
+class TestRunnerInventory(Model):
+    project_id: str
+    task: str | None = None
+    runners: list[TestRunner] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

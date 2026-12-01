@@ -22,9 +22,11 @@ from .models import (
     Structure,
     TaskInventory,
     TaskDetail,
+    TestRunnerInventory,
 )
 from .registry import Registry
 from .taskfiles import inspect_task
+from .verification import discover_runners
 
 
 class DevelopmentService:
@@ -150,6 +152,10 @@ class DevelopmentService:
     def task_results(self, project: str, limit: int = 20) -> list[ExecutionResult]:
         """Return bounded persisted task execution results for this project."""
         return self.executions.list(self.resolve(project).id, limit)
+
+    def discover_test_runners(self, project: str) -> TestRunnerInventory:
+        """Detect candidate test runners without executing project code."""
+        return discover_runners(self.resolve(project))
 
     def git_status(self, project: str | None = None) -> GitStatus:
         """Read the selected worktree status without staging or committing changes."""
