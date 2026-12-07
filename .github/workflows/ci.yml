@@ -33,15 +33,12 @@ jobs:
           python-version: '3.12'
           cli-command: dev-mcp
           # Acceptance owns these three modules; keep the remaining assertions once.
-          test-command: >-
-            pytest --benchmark-disable --durations=20 --ctrf report.json
-            --ignore=tests/test_background.py --ignore=tests/test_mcp.py --ignore=tests/test_index.py
+          test-command: task test:core
       - name: Verify unchanged lockfile and build
         run: |
-          uv run --locked python tools/check_function_comments.py
-          uv lock --check
+          task python:verify
           git diff --exit-code -- uv.lock
-          uv build
+          task build:python
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

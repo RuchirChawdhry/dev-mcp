@@ -50,7 +50,7 @@ jobs:
           version: '3.x'
       - run: uv sync --locked
       - name: Measure benchmark fixtures without coverage instrumentation
-        run: uv run --locked pytest --benchmark-only --benchmark-json=benchmarks.json
+        run: task benchmark
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -73,10 +73,7 @@ jobs:
           version: '3.x'
       - run: uv sync --locked
       - name: Collect Python coverage without repeated timings
-        run: >-
-          uv run --locked pytest --benchmark-disable --durations=20
-          --cov=dev_mcp --cov-report=term-missing
-          --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+        run: task python:coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

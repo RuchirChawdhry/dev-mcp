@@ -231,3 +231,8 @@ coverage.json
 node_modules/
 /indexer/indexer
 /indexer/indexer.exe
+
+# Go Task state and generated reports
+.task/
+index-service-report.json
+catalog-benchmark.json

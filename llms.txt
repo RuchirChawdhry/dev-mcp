@@ -19,3 +19,5 @@
 - [MCP audit](docs/mcp-audit.md): per-tool value and interface decisions.
 
 - [Continuous service](docs/background-service.md): central SQLite, Go catalog, independent AST workers and service CLI.
+
+- [Development tasks](docs/development.md): root Taskfile, build/validation and installed service lifecycle.
