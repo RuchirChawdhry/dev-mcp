@@ -1,0 +1,13 @@
+version: '3'
+
+tasks:
+  setup:
+    desc: Install locked JS worker libraries without lifecycle scripts
+    dir: '{{.ROOT_DIR}}/src/dev_mcp/worker_assets/js'
+    cmds:
+      - npm ci --ignore-scripts --no-audit --no-fund
+  lint:
+    desc: Check JavaScript worker syntax
+    dir: '{{.ROOT_DIR}}/src/dev_mcp/worker_assets/js'
+    cmds:
+      - node --check worker.mjs
