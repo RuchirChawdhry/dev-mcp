@@ -12,10 +12,26 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 REQUIRED = {
-    "setup", "build", "build:go", "build:python", "lint", "format", "check", "test",
-    "test:core", "test:workers", "test:integration", "benchmark", "install", "clean",
-    "service:install", "service:start", "service:stop", "service:restart",
-    "service:status", "service:uninstall",
+    "setup",
+    "build",
+    "build:go",
+    "build:python",
+    "lint",
+    "format",
+    "check",
+    "test",
+    "test:core",
+    "test:workers",
+    "test:integration",
+    "benchmark",
+    "install",
+    "clean",
+    "service:install",
+    "service:start",
+    "service:stop",
+    "service:restart",
+    "service:status",
+    "service:uninstall",
 }
 
 
@@ -38,11 +54,19 @@ def test_native_task_status(service):
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
     if not shutil.which("dev-mcp", path=env["PATH"]):
         pytest.fail("Installed CLI entry point unavailable")
-    listed = subprocess.run(["task", "--list"], cwd=ROOT, env=env,
-                            capture_output=True, text=True, check=True, timeout=30)
+    listed = subprocess.run(
+        ["task", "--list"], cwd=ROOT, env=env, capture_output=True, text=True, check=True, timeout=30
+    )
     assert all(name + ":" in listed.stdout for name in REQUIRED)
-    result = subprocess.run(["task", "service:status"], cwd=ROOT, env=env,
-                            capture_output=True, text=True, check=True, timeout=30)
+    result = subprocess.run(
+        ["task", "service:status"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
     payload = json.loads(result.stdout)
     assert not payload["active"]
     assert Path(payload["database"]) == service.registry.path
