@@ -267,9 +267,7 @@ def main():
             for name in order:
                 binary, checkout, persistent = variants[name]
                 folder = Path(directory) / f"{round_number}-{name}"
-                trials[name].append(
-                    trial(binary, checkout, folder, args.files, git, persistent)
-                )
+                trials[name].append(trial(binary, checkout, folder, args.files, git, persistent))
                 print(f"Completed {name} round {round_number + 1}", flush=True)
                 shutil.rmtree(folder)
     summaries = {
