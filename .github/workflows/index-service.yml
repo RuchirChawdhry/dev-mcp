@@ -1,11 +1,6 @@
 name: Index service acceptance
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['indexer/**','src/dev_mcp/**','tests/test_background.py','uv.lock','pyproject.toml','.github/workflows/index-service.yml','tools/check_function_comments.py']
-  push:
-    branches: [main]
-    paths: ['indexer/**','src/dev_mcp/**','tests/test_background.py','uv.lock','pyproject.toml','.github/workflows/index-service.yml']
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,9 +1,9 @@
 name: Dev MCP validation
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -51,3 +51,17 @@ jobs:
             uv.lock
             dist/
           if-no-files-found: warn
+
+  acceptance:
+    uses: ./.github/workflows/index-service.yml
+
+  ci-gate:
+    if: always()
+    needs: [validation, acceptance]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Require all validation jobs to pass
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
