@@ -55,7 +55,13 @@ def test_native_task_status(service):
     if not shutil.which("dev-mcp", path=env["PATH"]):
         pytest.fail("Installed CLI entry point unavailable")
     listed = subprocess.run(
-        ["task", "--list"], cwd=ROOT, env=env, capture_output=True, text=True, check=True, timeout=30
+        ["task", "--list"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
     )
     assert all(name + ":" in listed.stdout for name in REQUIRED)
     result = subprocess.run(
