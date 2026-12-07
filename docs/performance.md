@@ -53,3 +53,14 @@ python3 tools/benchmark_catalog.py \
 ```
 
 The harness uses Linux GNU time and /proc, and requires Git, Go and Python with SQLite FTS5 support. No performance regression threshold is enforced; further work should cover actual repositories, larger catalogs, AST worker cache hits, full event-to-search visibility, and Windows/native T14 resource measurements.
+
+## CI validation versus measurement
+
+The required `ci-gate` aggregates two disjoint functional test groups:
+
+- `validation`: the Python test suite excluding `tests/test_background.py`, `tests/test_mcp.py` and `tests/test_index.py`, plus lint, formatting, lockfile, intent comments, build and CLI smoke check.
+- `acceptance`: those three test modules, with the compiled Go catalog, installed JavaScript worker and PSScriptAnalyzer available, plus Go formatting, tests and build.
+
+Both use `--benchmark-disable`: benchmark fixtures still execute and their assertions remain required, but repeated timing is not collected. Neither test group is allowed to fail or skip as a job. The individual jobs retain their normal platform-dependent pytest skip behavior.
+
+The independent **Performance and coverage** workflow (`catalog-performance.yml`) runs on manual dispatch or when a PR changes the performance workflow or catalog benchmark harness. It uploads three distinct artifacts: paired Go catalog timings, Python benchmark-only timings (without coverage), and Python coverage (without repeated benchmark timings). Coverage is the same default Python environment as previous general validation, without the opt-in Go/JS/PSSA integration setup; it is not a complete service coverage measurement. None of these measurement jobs is a required merge gate. Existing measurements and thresholds are unchanged.

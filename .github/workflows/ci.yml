@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   validation:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 14
     env:
       UV_LOCKED: '1'
@@ -32,7 +32,10 @@ jobs:
         with:
           python-version: '3.12'
           cli-command: dev-mcp
-          test-command: pytest --ctrf report.json --benchmark-json=benchmarks.json --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+          # Acceptance owns these three modules; keep the remaining assertions once.
+          test-command: >-
+            pytest --benchmark-disable --durations=20 --ctrf report.json
+            --ignore=tests/test_background.py --ignore=tests/test_mcp.py --ignore=tests/test_index.py
       - name: Verify unchanged lockfile and build
         run: |
           uv run --locked python tools/check_function_comments.py
@@ -42,12 +45,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: evidence-ubuntu-slim
+          name: evidence-validation
           path: |
             report.json
-            benchmarks.json
-            coverage.xml
-            coverage.json
             uv.lock
             dist/
           if-no-files-found: warn
