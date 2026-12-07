@@ -1,0 +1,37 @@
+version: '3'
+
+tasks:
+  setup:
+    desc: Sync locked Python development dependencies
+    cmds:
+      - uv sync --locked
+  lint:
+    desc: Check Python lint and formatting
+    cmds:
+      - uv run --locked ruff check .
+      - uv run --locked ruff format --check .
+  format:
+    desc: Format Python sources
+    cmds:
+      - uv run --locked ruff format .
+  verify:
+    desc: Check intent comments and unchanged Python dependency lock
+    cmds:
+      - uv run --locked python tools/check_function_comments.py
+      - uv lock --check
+  build:
+    desc: Build wheel and source distribution
+    cmds:
+      - uv build
+  test:
+    desc: Run the core suite and emit CTRF
+    cmds:
+      - uv run --locked pytest --benchmark-disable --durations=20 --ctrf report.json --ignore=tests/test_background.py --ignore=tests/test_mcp.py --ignore=tests/test_index.py
+  benchmark:
+    desc: Measure Python benchmarks and emit JSON
+    cmds:
+      - uv run --locked pytest --benchmark-only --benchmark-json=benchmarks.json
+  coverage:
+    desc: Collect Python coverage without repeated benchmark timings
+    cmds:
+      - uv run --locked pytest --benchmark-disable --durations=20 --cov=dev_mcp --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=json:coverage.json

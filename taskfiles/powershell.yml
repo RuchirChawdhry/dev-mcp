@@ -1,0 +1,19 @@
+version: '3'
+
+tasks:
+  setup:
+    desc: Install PSScriptAnalyzer for the current user if missing
+    cmds:
+      - >-
+        pwsh -NoLogo -NoProfile -NonInteractive -Command
+        '$ErrorActionPreference = "Stop"; if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+        Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -Repository PSGallery -ErrorAction Stop
+        }; Import-Module PSScriptAnalyzer -ErrorAction Stop'
+  lint:
+    desc: Parse PowerShell worker and run PSScriptAnalyzer error checks
+    cmds:
+      - >-
+        pwsh -NoLogo -NoProfile -NonInteractive -Command
+        '$ErrorActionPreference = "Stop"; Import-Module PSScriptAnalyzer;
+        $issues = @(Invoke-ScriptAnalyzer -Path "src/dev_mcp/worker_assets/powershell.ps1" -Severity Error);
+        if ($issues.Count) { $issues | Format-List; exit 1 }'

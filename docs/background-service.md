@@ -58,6 +58,8 @@ dev-mcp service knip PROJECT --json
 dev-mcp service retry PROJECT --json
 ```
 
+For a source checkout, `task install` installs the CLI and owned worker runtime; `task service:install` registers the user service. Use `task service:start`, `task service:stop`, `task service:restart`, `task service:status` (JSON), and `task service:uninstall` to manage it. See [development tasks](development.md). These tasks act on the installed CLI, not a temporary uv environment.
+
 ## Automatic discovery and freshness
 
 Default scope is configured workspaces, or the current user's home if none are set. Every eligible Git checkout is discovered automatically, not manually registered. The Go catalog indexes eligible UTF-8 text even without a recognized source extension. Hidden/generated directories and symlinks are skipped. Discovery is bounded to 12 levels, 100,000 directories, and max_projects from global config (default 200). File inventory retains the 512 KiB per-file bound. The Go catalog streams Git inventory and commits batches of at most 128 changed/deleted files or 8 MiB of source; the previous project-wide file and byte caps are removed. Interrupted reconciliation leaves an incomplete snapshot, with committed signatures reused on restart. Files with credential-like names and explicit index_exclude globs are skipped, as are binary/invalid UTF-8 files. Character-class globs in the Go catalog are currently refused; use * and ? or review the configuration. Automatic discovery is not a permission grant to run tasks or Knip.

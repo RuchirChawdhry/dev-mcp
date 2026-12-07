@@ -1,0 +1,34 @@
+version: '3'
+
+tasks:
+  setup:
+    desc: Download locked Go modules
+    dir: '{{.ROOT_DIR}}/indexer'
+    cmds:
+      - go mod download
+      - go mod verify
+  build:
+    desc: Build the native catalog executable
+    dir: '{{.ROOT_DIR}}/indexer'
+    cmds:
+      - go build -mod=readonly -o "{{.ROOT_DIR}}/build/dev-mcp-indexer{{exeExt}}" .
+  lint:
+    desc: Run Go vet
+    dir: '{{.ROOT_DIR}}/indexer'
+    cmds:
+      - go vet -mod=readonly ./...
+  format:
+    desc: Format Go sources
+    dir: '{{.ROOT_DIR}}/indexer'
+    cmds:
+      - gofmt -w .
+  check:
+    desc: Reject unformatted Go files
+    dir: '{{.ROOT_DIR}}/indexer'
+    cmds:
+      - test -z "$(gofmt -l .)"
+  test:
+    desc: Run native Go catalog tests
+    dir: '{{.ROOT_DIR}}/indexer'
+    cmds:
+      - go test -mod=readonly ./...

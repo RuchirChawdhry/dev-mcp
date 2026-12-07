@@ -8,8 +8,8 @@ Dev MCP is standalone, agent-first developer infrastructure. The intended user i
 - Keep discovery static. Never execute Taskfiles, import application code or install dependencies during discovery.
 - Keep output bounded and machine readable. Do not report registry snapshots as live inspection.
 - After `uv sync --locked`, install the Git hook once per checkout with `uv run pre-commit install`. Review and restage Ruff fixes before retrying a commit; do not bypass the hook to hide lint failures.
-- Use `uv lock --check`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest --ctrf report.json --benchmark-json=benchmarks.json` before reporting completion.
-- This tool has its own CLI; Task is a supported project runner, not Dev MCP's own command interface.
+- Run `task check` and `task test` before reporting completion. Use `task benchmark` for performance changes.
+- Use the root Taskfile for this repository's development lifecycle (`task --list`, `task setup`, `task check`, `task test`, `task build`). Dev MCP's product CLI remains independent; use `task service:status` for installed-service diagnostics. Never start, stop or install a user service unless requested.
 - Avoid unnecessary abstractions. Add focused regression tests and benchmark performance-sensitive changes.
 - Read docs/architecture.md and docs/commands.md. Keep these and llms.txt current.
 

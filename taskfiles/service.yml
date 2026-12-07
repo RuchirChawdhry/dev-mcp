@@ -1,0 +1,28 @@
+version: '3'
+
+tasks:
+  install:
+    desc: Register and start the installed Linux user service
+    cmds:
+      - dev-mcp service install --json
+  start:
+    desc: Start the installed user service
+    cmds:
+      - dev-mcp service control start --json
+  stop:
+    desc: Stop the installed user service
+    cmds:
+      - dev-mcp service control stop --json
+  restart:
+    desc: Restart the installed user service
+    cmds:
+      - dev-mcp service control restart --json
+  status:
+    desc: Report installed service heartbeat, catalog and worker queue counts
+    silent: true
+    cmds:
+      - dev-mcp service status --json
+  uninstall:
+    desc: Remove the managed user service without removing indexed data
+    cmds:
+      - dev-mcp service control uninstall --json

@@ -1,0 +1,98 @@
+version: '3'
+
+includes:
+  python: ./taskfiles/python.yml
+  go: ./taskfiles/go.yml
+  js: ./taskfiles/js.yml
+  ps: ./taskfiles/powershell.yml
+  service: ./taskfiles/service.yml
+
+tasks:
+  default:
+    desc: List available development tasks
+    cmds:
+      - task --list
+  setup:
+    desc: Install locked development dependencies and PowerShell analyzer
+    cmds:
+      - task: python:setup
+      - task: go:setup
+      - task: js:setup
+      - task: ps:setup
+  build:
+    desc: Build Go indexer and Python distribution
+    cmds:
+      - task: build:go
+      - task: build:python
+  build:go:
+    desc: Compile the Go indexer
+    cmds:
+      - task: go:build
+  build:python:
+    desc: Build Python wheel and source distribution
+    cmds:
+      - task: python:build
+  lint:
+    desc: Check Python, Go, JavaScript and PowerShell
+    cmds:
+      - task: python:lint
+      - task: go:lint
+      - task: js:lint
+      - task: ps:lint
+  format:
+    desc: Format Python and Go source
+    cmds:
+      - task: python:format
+      - task: go:format
+  check:
+    desc: Validate code, formatting, locks and function comments
+    cmds:
+      - task: lint
+      - task: python:verify
+      - task: go:check
+  test:
+    desc: Run Go tests and all Python tests with real worker dependencies
+    cmds:
+      - task: test:workers
+      - task: test:core
+  test:core:
+    desc: Run core Python tests excluding dedicated worker acceptance modules
+    cmds:
+      - task: python:test
+  test:workers:
+    desc: Build and exercise native Go, JS and PowerShell workers
+    cmds:
+      - task: go:check
+      - task: go:test
+      - task: build:go
+      - task: js:setup
+      - task: ps:setup
+      - task: test:integration
+  test:integration:
+    desc: Test actual worker engines, index service and MCP interface
+    env:
+      DEV_MCP_TEST_INDEXER: '{{.ROOT_DIR}}/build/dev-mcp-indexer{{exeExt}}'
+      DEV_MCP_TEST_JS_WORKER: '{{.ROOT_DIR}}/src/dev_mcp/worker_assets/js/worker.mjs'
+      DEV_MCP_TEST_PSSA: '1'
+    preconditions:
+      - sh: 'test -f "{{.ROOT_DIR}}/build/dev-mcp-indexer{{exeExt}}"'
+        msg: Run task build:go first
+    cmds:
+      - uv run --locked pytest tests/test_background.py tests/test_mcp.py tests/test_index.py --benchmark-disable --durations=20 --ctrf index-service-report.json -W error::DeprecationWarning
+  benchmark:
+    desc: Measure Python benchmark fixtures
+    cmds:
+      - task: python:benchmark
+  install:
+    desc: Install the current CLI and its native worker runtime locally
+    cmds:
+      - task: setup
+      - uv tool install --force .
+      - dev-mcp service setup "{{.ROOT_DIR}}" --json
+  clean:
+    desc: Remove only generated repository build and test artifacts
+    cmds:
+      - >-
+        uv run --locked python -c "from pathlib import Path; import shutil;
+        [shutil.rmtree(p, ignore_errors=True) for p in ('build','dist','.pytest_cache','.ruff_cache','htmlcov')];
+        [Path(p).unlink(missing_ok=True) for p in ('report.json','index-service-report.json','benchmarks.json','coverage.xml','coverage.json','.coverage','catalog-benchmark.json')]"

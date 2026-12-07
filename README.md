@@ -89,3 +89,16 @@ Install the CLI once and run `dev-mcp install codex --json` or `dev-mcp install 
 ## Continuous code intelligence
 
 See [background service](docs/background-service.md) for the central SQLite catalog, Go indexer, independent AST workers, automatic Git discovery and Linux user-service installation. The curated MCP surface stays at 28 tools. Service administration is CLI-only.
+
+## Development tasks
+
+Use [Go Task](https://taskfile.dev/) from the repository root. See [development lifecycle](docs/development.md) for setup, validation, build, benchmark and service tasks.
+
+```sh
+task --list
+task setup
+task check
+task test
+task build
+task service:status
+```
